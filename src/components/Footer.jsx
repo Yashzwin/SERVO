@@ -1,256 +1,246 @@
-import { Heart, ChevronRight, Globe, Send, Users, Code } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { Heart, Globe, Send, Users, Code } from 'lucide-react';
 
 const columns = [
   {
     title: 'About',
     links: [
-      { label: 'Our Mission', href: '#how-it-works' },
-      { label: 'How It Works', href: '#how-it-works' },
-      { label: 'Impact Data', href: '#impact' },
+      { label: 'Our Mission', to: '/about' },
+      { label: 'How It Works', to: '/#how-it-works' },
+      { label: 'Impact Data', to: '/impact' },
     ],
   },
   {
     title: 'Get Involved',
     links: [
-      { label: 'Post Food', href: '#scanner' },
-      { label: 'Find Food', href: '#radar' },
-      { label: 'Volunteer', href: '#community' },
+      { label: 'Post Food', to: '/scanner' },
+      { label: 'Find Food', to: '/map' },
+      { label: 'Volunteer', to: '/volunteer' },
     ],
   },
   {
     title: 'Resources',
     links: [
-      { label: 'API Docs', href: '#' },
-      { label: 'Research', href: '#' },
-      { label: 'Press Kit', href: '#' },
+      { label: 'Leaderboard', to: '/leaderboard' },
+      { label: 'Community', to: '/community' },
+      { label: 'AI Ethics', to: '/ai-ethics' },
     ],
   },
 ];
 
-const socialLinks = [
-  { icon: Globe, label: 'Instagram', href: '#' },
-  { icon: Send, label: 'Twitter/X', href: '#' },
-  { icon: Users, label: 'LinkedIn', href: '#' },
-  { icon: Code, label: 'GitHub', href: '#' },
+const socials = [
+  { icon: Globe, label: 'Website', href: 'https://servo-ai.com' },
+  { icon: Send, label: 'Twitter', href: 'https://twitter.com/servo_ai' },
+  { icon: Users, label: 'LinkedIn', href: 'https://linkedin.com/company/servo' },
+  { icon: Code, label: 'GitHub', href: 'https://github.com/servo-ai' },
 ];
-
-function handleLinkClick(e, href) {
-  if (href.startsWith('#') && href.length > 1) {
-    e.preventDefault();
-    const target = document.querySelector(href);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
-}
 
 export default function Footer() {
   return (
     <footer
+      className="liquid-glass liquid-glass--animated"
       style={{
-        background: 'var(--bg-card)',
-        borderTop: '1px solid var(--border)',
-        padding: '60px 0 30px',
+        borderTop: '1px solid rgba(255,255,255,0.6)',
+        padding: '64px 24px 32px',
+        position: 'relative',
+        borderRadius: 0,
+        borderLeft: 'none',
+        borderRight: 'none',
+        borderBottom: 'none',
       }}
     >
-      <div className="container">
+      <div style={{ maxWidth: 1200, margin: '0 auto' }}>
         {/* Top: Logo + Tagline */}
-        <div
-          style={{
-            textAlign: 'center',
-            marginBottom: 48,
-            paddingBottom: 40,
-            borderBottom: '1px solid rgba(22, 101, 52, 0.3)',
-          }}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ type: 'spring', stiffness: 100, damping: 15 }}
+          style={{ marginBottom: 48 }}
         >
-          <div
-            style={{
-              fontSize: '1.75rem',
-              fontWeight: 800,
-              marginBottom: 12,
-              background: 'linear-gradient(135deg, #22c55e, #16a34a, #4ade80)',
+          <Link to="/" style={{ textDecoration: 'none' }}>
+            <span style={{
+              fontSize: '1.4rem',
+              fontWeight: 700,
+              letterSpacing: '-0.03em',
+              fontFamily: 'var(--font-display)',
+              background: 'linear-gradient(135deg, var(--text-primary), #F97316)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
               backgroundClip: 'text',
-              display: 'inline-block',
-            }}
-          >
-            🥗 SERVO
-          </div>
-          <p
-            style={{
-              color: 'var(--text-secondary)',
-              fontSize: '1rem',
-              maxWidth: 400,
-              margin: '0 auto',
-              lineHeight: 1.6,
-            }}
-          >
+            }}>
+              SERVO
+            </span>
+          </Link>
+          <p style={{
+            color: 'var(--text-muted)',
+            fontSize: '0.9rem',
+            marginTop: 8,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 400,
+          }}>
             AI-Powered Food Rescue. Every meal matters.
           </p>
-        </div>
+        </motion.div>
 
-        {/* Middle: 4 Columns */}
+        {/* Columns */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: 40,
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 32,
             marginBottom: 48,
           }}
+          className="footer-grid"
         >
-          {columns.map((col) => (
-            <div key={col.title}>
-              <h4
-                style={{
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                  color: 'var(--text-primary)',
-                  marginBottom: 16,
-                }}
-              >
+          {columns.map((col, i) => (
+            <motion.div
+              key={col.title}
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ type: 'spring', stiffness: 100, damping: 15, delay: i * 0.08 }}
+            >
+              <h4 style={{
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                marginBottom: 16,
+                fontFamily: 'var(--font-display)',
+              }}>
                 {col.title}
               </h4>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {col.links.map((link) => (
                   <li key={link.label}>
-                    <a
-                      href={link.href}
-                      onClick={(e) => handleLinkClick(e, link.href)}
+                    <Link
+                      to={link.to}
+                      className="underline-draw"
                       style={{
                         color: 'var(--text-secondary)',
                         textDecoration: 'none',
-                        fontSize: '0.9rem',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
+                        fontSize: '0.875rem',
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 400,
                         transition: 'color 0.2s ease, transform 0.2s ease',
+                        display: 'inline-block',
                       }}
                       onMouseEnter={(e) => {
-                        e.target.style.color = 'var(--primary-light)';
-                        e.target.style.transform = 'translateX(4px)';
+                        e.currentTarget.style.color = '#F97316';
+                        e.currentTarget.style.transform = 'translateX(3px)';
                       }}
                       onMouseLeave={(e) => {
-                        e.target.style.color = 'var(--text-secondary)';
-                        e.target.style.transform = 'translateX(0)';
+                        e.currentTarget.style.color = '#64748b';
+                        e.currentTarget.style.transform = '';
                       }}
                     >
-                      <ChevronRight size={12} style={{ opacity: 0.5 }} />
                       {link.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </motion.div>
           ))}
 
-          {/* Connect column with social icons */}
-          <div>
-            <h4
-              style={{
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                color: 'var(--text-primary)',
-                marginBottom: 16,
-              }}
-            >
+          {/* Social Icons */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ type: 'spring', stiffness: 100, damping: 15, delay: 0.24 }}
+          >
+            <h4 style={{
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              color: '#0f172a',
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              marginBottom: 16,
+              fontFamily: 'var(--font-display)',
+            }}>
               Connect
             </h4>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              {socialLinks.map(({ icon: Icon, label, href }) => (
-                <a
-                  key={label}
-                  href={href}
-                  title={label}
-                  aria-label={label}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 40,
-                    height: 40,
-                    borderRadius: 10,
-                    background: 'rgba(22, 101, 52, 0.15)',
-                    border: '1px solid rgba(22, 101, 52, 0.3)',
-                    color: 'var(--text-secondary)',
-                    transition: 'all 0.25s ease',
-                    textDecoration: 'none',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.color = 'var(--primary-light)';
-                    e.currentTarget.style.background = 'rgba(34, 197, 94, 0.15)';
-                    e.currentTarget.style.borderColor = 'var(--primary-light)';
-                    e.currentTarget.style.boxShadow = '0 0 12px rgba(34, 197, 94, 0.3)';
-                    e.currentTarget.style.transform = 'translateY(-3px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.color = 'var(--text-secondary)';
-                    e.currentTarget.style.background = 'rgba(22, 101, 52, 0.15)';
-                    e.currentTarget.style.borderColor = 'rgba(22, 101, 52, 0.3)';
-                    e.currentTarget.style.boxShadow = 'none';
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
-                  <Icon size={18} />
-                </a>
-              ))}
+            <div style={{ display: 'flex', gap: 10 }}>
+              {socials.map((s) => {
+                const Icon = s.icon;
+                return (
+                  <motion.a
+                    key={s.label}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.label}
+                    whileHover={{ y: -3, scale: 1.1 }}
+                    whileTap={{ scale: 0.85 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 17 }}
+                    className="liquid-glass liquid-glass--hoverable"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 10,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      color: '#64748b',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <Icon size={16} />
+                  </motion.a>
+                );
+              })}
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* Bottom */}
-        <div
-          style={{
-            borderTop: '1px solid rgba(22, 101, 52, 0.3)',
-            paddingTop: 24,
-            textAlign: 'center',
-          }}
-        >
-          <p
-            style={{
-              color: 'var(--text-muted)',
-              fontSize: '0.8rem',
-              lineHeight: 1.8,
-            }}
-          >
-            Built with <Heart size={12} style={{ display: 'inline', verticalAlign: '-1px', color: 'var(--danger)', fill: 'var(--danger)' }} /> for USAII Global AI Hackathon 2026
-          </p>
-          <p
-            style={{
-              color: 'var(--text-secondary)',
-              fontSize: '0.8rem',
-              lineHeight: 1.8,
-              marginTop: 4,
-            }}
-          >
-            Challenge: Environment — Make Climate Action Local and Real
-          </p>
-          <p
-            style={{
-              color: 'var(--text-secondary)',
-              fontSize: '0.8rem',
-              lineHeight: 1.8,
-              marginTop: 4,
-            }}
-          >
-            Stack: React · Leaflet · Recharts · Claude AI · Framer Motion
-          </p>
-          <p
-            style={{
-              color: 'rgba(74, 222, 128, 0.4)',
-              fontSize: '0.75rem',
-              lineHeight: 1.8,
-              marginTop: 12,
-            }}
-          >
-            © 2026 SERVO. All rights reserved.
-          </p>
+        <div className="footer-bottom" style={{
+          borderTop: '1px solid rgba(226, 232, 240, 0.5)',
+          paddingTop: 24,
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 16,
+        }}>
+          <div style={{
+            fontSize: '0.8rem',
+            color: '#94a3b8',
+            fontFamily: 'var(--font-display)',
+            fontWeight: 400,
+          }}>
+            Built with <Heart size={12} style={{ display: 'inline', verticalAlign: '-1px', color: '#F97316' }} /> for USAII Global AI Hackathon 2026
+          </div>
+          <div style={{
+            fontSize: '0.75rem',
+            color: '#94a3b8',
+            fontFamily: 'var(--font-display)',
+          }}>
+            React &middot; Leaflet &middot; Recharts &middot; Claude AI &middot; Framer Motion
+          </div>
+          <div style={{
+            fontSize: '0.75rem',
+            color: '#cbd5e1',
+            fontFamily: 'var(--font-display)',
+          }}>
+            &copy; 2026 SERVO. All rights reserved.
+          </div>
         </div>
       </div>
+
+      <style>{`
+        @media (max-width: 768px) {
+          .footer-grid { grid-template-columns: repeat(2, 1fr) !important; }
+        }
+        @media (max-width: 480px) {
+          .footer-grid { grid-template-columns: 1fr !important; }
+          .footer-bottom { flex-direction: column !important; align-items: center !important; text-align: center !important; }
+        }
+      `}</style>
     </footer>
   );
 }

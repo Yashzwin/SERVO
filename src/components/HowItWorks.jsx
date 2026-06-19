@@ -1,236 +1,320 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-
-/* ------------------------------------------------------------------ */
-/*  Data                                                               */
-/* ------------------------------------------------------------------ */
+import { motion, useInView } from 'framer-motion';
+import { useRef } from 'react';
+import { ScanLine, BrainCircuit, Target, Rocket } from 'lucide-react';
+import ClipPathReveal from './ClipPathReveal';
+import GradientBorderCard from './GradientBorderCard';
 
 const steps = [
   {
-    emoji: '📸',
-    label: 'DETECT',
-    description:
-      'Donor takes a photo or describes surplus food. SERVO instantly identifies what it is.',
-    detail:
-      'AI recognizes food type, estimates quantity, and calculates initial shelf life.',
+    icon: ScanLine,
+    number: '01',
+    title: 'Detect',
+    description: 'Describe surplus food and SERVO instantly identifies type, freshness, and urgency.',
+    image: 'https://images.unsplash.com/photo-1606787366850-de6330128bfc?w=480&h=320&fit=crop',
   },
   {
-    emoji: '🤖',
-    label: 'ANALYZE',
-    description:
-      'AI calculates urgency, CO₂ impact, and how many people can be fed.',
-    detail:
-      'Every second counts. The AI starts a countdown and finds the best options.',
+    icon: BrainCircuit,
+    number: '02',
+    title: 'Analyze',
+    description: 'AI assesses freshness, urgency, and estimated meals — in seconds.',
+    image: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=480&h=320&fit=crop',
   },
   {
-    emoji: '🎯',
-    label: 'MATCH',
-    description:
-      'AI finds the perfect recipient — nearby, ready, and the right type.',
-    detail:
-      'Distance, capacity, food preferences, and timing all factored into the match.',
+    icon: Target,
+    number: '03',
+    title: 'Match',
+    description: 'Find the closest shelter, pantry, or kitchen that needs exactly this.',
+    image: 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?w=480&h=320&fit=crop',
   },
   {
-    emoji: '🚀',
-    label: 'RESCUE',
-    description:
-      'Volunteer or NGO picks up the food and delivers it to those in need.',
-    detail:
-      'Impact is logged. Community is updated. Points are awarded.',
+    icon: Rocket,
+    number: '04',
+    title: 'Rescue',
+    description: 'Volunteer picks up, delivers. Food goes from waste to plate.',
+    image: 'https://images.unsplash.com/photo-1593113598332-cd288d649433?w=480&h=320&fit=crop',
   },
 ];
 
-/* ------------------------------------------------------------------ */
-/*  Styles (scoped)                                                    */
-/* ------------------------------------------------------------------ */
-
-const sectionStyle = {
-  padding: '80px 24px',
-  maxWidth: 960,
-  margin: '0 auto',
-  position: 'relative',
+/* ── Enhanced card variants with scale, rotation, and stagger ── */
+const cardVariants = {
+  hidden: (i) => ({
+    opacity: 0,
+    y: 60,
+    scale: 0.8,
+    rotate: i % 2 === 0 ? -5 : 5,
+  }),
+  visible: (i) => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    rotate: 0,
+    transition: {
+      type: 'spring',
+      stiffness: 60,
+      damping: 10,
+      mass: 1.1,
+      delay: i * 0.12,
+    },
+  }),
 };
 
-const titleStyle = {
-  fontFamily: 'var(--heading, system-ui, sans-serif)',
-  fontSize: 'clamp(28px, 5vw, 42px)',
-  fontWeight: 700,
-  margin: '0 0 8px',
-  background: 'linear-gradient(135deg, var(--primary-light), var(--accent))',
-  WebkitBackgroundClip: 'text',
-  WebkitTextFillColor: 'transparent',
-  backgroundClip: 'text',
-  textAlign: 'center',
-};
+/* ── StepCard with multi-layer depth parallax + liquid glass ── */
+function StepCard({ step, index }) {
+  const Icon = step.icon;
+  const cardRef = useRef(null);
+  const imgRef = useRef(null);
+  const badgeRef = useRef(null);
+  const iconRef = useRef(null);
 
-const subtitleStyle = {
-  fontSize: 'clamp(15px, 2.5vw, 18px)',
-  color: 'var(--text-secondary, #86efac)',
-  textAlign: 'center',
-  margin: '0 auto 56px',
-  maxWidth: 480,
-  lineHeight: 1.6,
-};
+  function applyTilt(x, y) {
+    const card = cardRef.current;
+    if (!card) return;
+    card.style.transform = `perspective(600px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateY(-6px) scale(1.01)`;
+    card.style.boxShadow = `${-x * 20}px ${y * 20}px 40px rgba(249, 115, 22, 0.08), 0 8px 24px rgba(0,0,0,0.06)`;
+    if (imgRef.current) imgRef.current.style.transform = `scale(1.08) translate(${x * -8}px, ${y * -8}px)`;
+    if (badgeRef.current) badgeRef.current.style.transform = `translate(${x * -14}px, ${y * -14}px)`;
+    if (iconRef.current) iconRef.current.style.transform = `translate(${x * -20}px, ${y * -20}px) scale(1.15)`;
+  }
 
-/* Timeline vertical line */
-const timelineLineStyle = {
-  position: 'absolute',
-  left: '50%',
-  top: 160,
-  bottom: 40,
-  width: 2,
-  background: 'var(--primary, #16a34a)',
-  transform: 'translateX(-50%)',
-};
+  function resetTilt() {
+    if (!cardRef.current) return;
+    cardRef.current.style.transform = 'perspective(600px) rotateY(0) rotateX(0) translateY(0) scale(1)';
+    cardRef.current.style.boxShadow = '';
+    if (imgRef.current) imgRef.current.style.transform = 'scale(1.05) translate(0, 0)';
+    if (badgeRef.current) badgeRef.current.style.transform = 'translate(0, 0)';
+    if (iconRef.current) iconRef.current.style.transform = 'translate(0, 0) scale(1)';
+  }
 
-/* Timeline dot on the line */
-function TimelineDot({ index }) {
-  const isLeft = index % 2 === 0;
+  function handleMouseMove(e) {
+    const card = cardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    applyTilt(x, y);
+  }
+
+  function handleMouseLeave() {
+    resetTilt();
+  }
+
+  function handleKeyDown(e) {
+    if (e.key === 'Escape') {
+      resetTilt();
+      e.currentTarget.blur();
+    }
+  }
+
+  function handleFocus() {
+    applyTilt(0, -0.15);
+  }
+
+  function handleBlur() {
+    resetTilt();
+  }
+
   return (
-    <div
+    <GradientBorderCard borderRadius={18} borderWidth={2} style={{ height: '100%' }}>
+      <motion.div
+        custom={index}
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.2 }}
+        variants={cardVariants}
+        ref={cardRef}
+        tabIndex={0}
+        role="article"
+        aria-label={`Step ${step.number}: ${step.title} — ${step.description}`}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        onKeyDown={handleKeyDown}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        data-cursor="card"
+        className="liquid-glass liquid-glass--hoverable"
+        style={{
+          borderRadius: 16,
+          padding: 0,
+          overflow: 'hidden',
+          cursor: 'default',
+          transformStyle: 'preserve-3d',
+          transition: 'transform 0.12s ease-out, box-shadow 0.3s ease',
+          height: '100%',
+        }}
+      >
+        <div style={{ height: 175, overflow: 'hidden', borderRadius: '16px 16px 0 0' }}>
+          <img
+            ref={imgRef}
+            src={step.image}
+            alt={step.title}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+              transform: 'scale(1.05)',
+              transition: 'transform 0.3s ease-out',
+              willChange: 'transform',
+            }}
+          />
+        </div>
+        <div style={{ padding: '24px 22px 28px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <span
+              ref={badgeRef}
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: '#fff',
+                letterSpacing: '0.08em',
+                fontFamily: 'var(--font-display)',
+                background: 'linear-gradient(135deg, #F97316, #EA580C)',
+                borderRadius: '50%',
+                width: 28,
+                height: 28,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                willChange: 'transform',
+                transition: 'transform 0.3s ease-out',
+                boxShadow: '0 2px 8px rgba(249, 115, 22, 0.25)',
+              }}
+            >
+              {step.number}
+            </span>
+            <div
+              ref={iconRef}
+              style={{
+                willChange: 'transform',
+                transition: 'transform 0.3s ease-out',
+              }}
+            >
+              <Icon size={16} color="#FB923C" />
+            </div>
+          </div>
+          <h3 style={{
+            fontSize: '1.15rem',
+            fontWeight: 700,
+            color: '#0f172a',
+            marginBottom: 6,
+            fontFamily: 'var(--font-display)',
+            letterSpacing: '-0.01em',
+          }}>
+            {step.title}
+          </h3>
+          <p style={{
+            fontSize: 14,
+            color: '#64748b',
+            lineHeight: 1.6,
+            margin: 0,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 400,
+          }}>
+            {step.description}
+          </p>
+        </div>
+      </motion.div>
+    </GradientBorderCard>
+  );
+}
+
+/* ── Animated connecting SVG line ── */
+function ConnectorLine() {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, amount: 0.5 });
+
+  return (
+    <svg
+      ref={ref}
       style={{
         position: 'absolute',
-        left: '50%',
-        top: 36,
-        width: 16,
-        height: 16,
-        borderRadius: '50%',
-        background: 'var(--primary, #16a34a)',
-        boxShadow: '0 0 12px 4px rgba(22,163,74,0.55)',
-        transform: 'translate(-50%, -50%)',
+        bottom: 0,
+        left: 0,
+        width: '100%',
+        height: 4,
+        pointerEvents: 'none',
         zIndex: 2,
       }}
-    />
-  );
-}
-
-/* Single step wrapper – positions left or right of the line */
-function StepWrapper({ index, children }) {
-  const isLeft = index % 2 === 0;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: isLeft ? -60 : 60 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.5, delay: index * 0.2, ease: 'easeOut' }}
-      style={{
-        position: 'relative',
-        width: 'calc(50% - 40px)',
-        marginLeft: isLeft ? 0 : 'auto',
-        marginRight: isLeft ? 'auto' : 0,
-        marginBottom: 48,
-      }}
-      className="how-step"
+      preserveAspectRatio="none"
     >
-      <TimelineDot index={index} />
-      {children}
-    </motion.div>
+      <defs>
+        <linearGradient id="connector-gradient" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="transparent" />
+          <stop offset="15%" stopColor="#F97316" />
+          <stop offset="50%" stopColor="#FB923C" />
+          <stop offset="85%" stopColor="#F97316" />
+          <stop offset="100%" stopColor="transparent" />
+        </linearGradient>
+      </defs>
+      <motion.line
+        x1="0"
+        y1="2"
+        x2="100%"
+        y2="2"
+        stroke="url(#connector-gradient)"
+        strokeWidth="3"
+        strokeLinecap="round"
+        initial={{ pathLength: 0 }}
+        animate={inView ? { pathLength: 1 } : {}}
+        transition={{ duration: 1.5, delay: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
+      />
+    </svg>
   );
 }
-
-/* Card inner styles */
-const cardStyle = {
-  background: 'var(--bg-card, #111814)',
-  border: '1px solid var(--border, #166534)',
-  borderRadius: 16,
-  padding: '28px 24px',
-  transition: 'background 0.25s, border-color 0.25s, box-shadow 0.25s',
-};
-
-const emojiStyle = {
-  fontSize: 48,
-  marginBottom: 12,
-  display: 'block',
-  lineHeight: 1,
-};
-
-const labelStyle = {
-  fontSize: 18,
-  fontWeight: 800,
-  letterSpacing: '0.12em',
-  textTransform: 'uppercase',
-  margin: '0 0 8px',
-  background: 'linear-gradient(135deg, var(--primary-light, #22c55e), var(--accent, #f97316))',
-  WebkitBackgroundClip: 'text',
-  WebkitTextFillColor: 'transparent',
-  backgroundClip: 'text',
-};
-
-const descStyle = {
-  fontSize: 15,
-  color: 'var(--text-primary, #f0fdf4)',
-  lineHeight: 1.6,
-  margin: '0 0 8px',
-};
-
-const detailStyle = {
-  fontSize: 13,
-  color: 'var(--text-muted, #4ade80)',
-  opacity: 0.75,
-  lineHeight: 1.5,
-  margin: 0,
-};
-
-/* ------------------------------------------------------------------ */
-/*  Inline responsive styles injected once                             */
-/* ------------------------------------------------------------------ */
-
-const responsiveCSS = `
-  .how-step .card:hover {
-    background: var(--bg-card-hover, #1a2420);
-    border-color: var(--primary, #16a34a);
-    box-shadow: 0 0 24px rgba(22,163,74,0.15);
-  }
-
-  /* Mobile: all steps left-aligned, line moves to left edge */
-  @media (max-width: 768px) {
-    .how-timeline-line {
-      left: 24px !important;
-    }
-    .how-step {
-      width: calc(100% - 56px) !important;
-      margin-left: 56px !important;
-      margin-right: 0 !important;
-    }
-  }
-`;
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
 
 export default function HowItWorks() {
   return (
-    <>
-      <style>{responsiveCSS}</style>
+    <section id="how-it-works" style={{ padding: '100px 24px', background: '#f8fafc', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', position: 'relative', zIndex: 1 }}>
+        {/* Section title with clip-path wipe reveal */}
+        <ClipPathReveal
+          text="How SERVO Works"
+          as="h2"
+          className="section-title"
+          duration={0.8}
+          delay={0.1}
+          style={{ textAlign: 'center', marginBottom: 8 }}
+        />
 
-      <section id="how-it-works" style={sectionStyle}>
-        <h2 style={titleStyle} className="section-title">
-          ⚡ How SERVO Works
-        </h2>
-        <p style={subtitleStyle} className="section-subtitle">
+        <motion.p
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, delay: 0.3 }}
+          className="section-subtitle"
+        >
           From surplus to serve — in under 5 minutes
-        </p>
+        </motion.p>
 
-        <div style={{ position: 'relative' }}>
-          {/* Vertical timeline line */}
-          <div className="how-timeline-line" style={timelineLineStyle} />
-
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 24,
+            position: 'relative',
+          }}
+          className="how-grid"
+        >
           {steps.map((step, i) => (
-            <StepWrapper key={step.label} index={i}>
-              <div className="card" style={cardStyle}>
-                <span style={emojiStyle} role="img" aria-label={step.label}>
-                  {step.emoji}
-                </span>
-                <p style={labelStyle}>{step.label}</p>
-                <p style={descStyle}>{step.description}</p>
-                <p style={detailStyle}>{step.detail}</p>
-              </div>
-            </StepWrapper>
+            <StepCard key={step.title} step={step} index={i} />
           ))}
         </div>
-      </section>
-    </>
+
+        {/* Animated connector line */}
+        <div style={{ position: 'relative', marginTop: 32 }}>
+          <ConnectorLine />
+        </div>
+      </div>
+
+      <style>{`
+        @media (max-width: 900px) {
+          .how-grid { grid-template-columns: repeat(2, 1fr) !important; }
+        }
+        @media (max-width: 540px) {
+          .how-grid { grid-template-columns: 1fr !important; }
+        }
+      `}</style>
+    </section>
   );
 }
