@@ -46,6 +46,241 @@ function _saveToStorage(list) {
 // ── Primary cache (loaded instantly from localStorage) ──
 let _cachedDonations = _loadFromStorage();
 
+// ── Seed realistic mock donations on first visit ──
+function _seedMockDonations() {
+  if (getUserData('mocks_seeded', false)) return;
+  const now = Date.now();
+  const mocks = [
+    {
+      id: 'MOCK-001',
+      foodType: 'Chicken Pasta Bake',
+      category: 'cooked',
+      portions: 25,
+      kg: 12,
+      description: '25 portions of chicken pasta bake, just prepared. Includes cheese topping, garlic bread on the side.',
+      location: "Tony's Italian Kitchen, Downtown",
+      contactName: 'Marco',
+      contactPhone: '(555) 234-5678',
+      donorPhone: '(555) 234-5678',
+      urgency: 'high',
+      shelfLife: 4,
+      co2Saved: 18,
+      status: 'available',
+      claimedBy: null,
+      claimedAt: null,
+      deliveredAt: null,
+      createdAt: now - (1 * 60 * 60 * 1000), // created 1 hour ago → 3h left
+      deviceId: 'seed-001',
+      lat: 40.7128,
+      lng: -74.006,
+      donorLat: 40.7128,
+      donorLng: -74.006,
+      imageUrl: null,
+      pickupType: null,
+      recipientName: null,
+      recipientLat: null,
+      recipientLng: null,
+      volunteerDeviceId: null,
+      volunteerLat: null,
+      volunteerLng: null,
+      driveTimeMinutes: null,
+      volunteerName: null,
+      volunteerPhone: null,
+    },
+    {
+      id: 'MOCK-002',
+      foodType: 'Fresh Vegetable Salad Bowls',
+      category: 'raw',
+      portions: 15,
+      kg: 8,
+      description: '15 mixed salad bowls with organic greens, cherry tomatoes, cucumber, and vinaigrette dressing.',
+      location: 'GreenLeaf Cafe, Midtown',
+      contactName: 'Sarah',
+      contactPhone: '(555) 876-5432',
+      donorPhone: '(555) 876-5432',
+      urgency: 'critical',
+      shelfLife: 3,
+      co2Saved: 6,
+      status: 'available',
+      claimedBy: null,
+      claimedAt: null,
+      deliveredAt: null,
+      createdAt: now - (2.2 * 60 * 60 * 1000), // created 2.2h ago → 0.8h left
+      deviceId: 'seed-002',
+      lat: 40.7589,
+      lng: -73.9851,
+      donorLat: 40.7589,
+      donorLng: -73.9851,
+      imageUrl: null,
+      pickupType: null,
+      recipientName: null,
+      recipientLat: null,
+      recipientLng: null,
+      volunteerDeviceId: null,
+      volunteerLat: null,
+      volunteerLng: null,
+      driveTimeMinutes: null,
+      volunteerName: null,
+      volunteerPhone: null,
+    },
+    {
+      id: 'MOCK-003',
+      foodType: 'Artisan Bread Assortment',
+      category: 'bakery',
+      portions: 40,
+      kg: 20,
+      description: '40 bread rolls, 12 baguettes, and 8 sourdough loaves from this morning. Perfectly fresh.',
+      location: 'Sunrise Bakery, Brooklyn',
+      contactName: 'David',
+      contactPhone: '(555) 111-2233',
+      donorPhone: '(555) 111-2233',
+      urgency: 'medium',
+      shelfLife: 18,
+      co2Saved: 14,
+      status: 'available',
+      claimedBy: null,
+      claimedAt: null,
+      deliveredAt: null,
+      createdAt: now - (3 * 60 * 60 * 1000), // created 3h ago → 15h left
+      deviceId: 'seed-003',
+      lat: 40.6782,
+      lng: -73.9442,
+      donorLat: 40.6782,
+      donorLng: -73.9442,
+      imageUrl: null,
+      pickupType: null,
+      recipientName: null,
+      recipientLat: null,
+      recipientLng: null,
+      volunteerDeviceId: null,
+      volunteerLat: null,
+      volunteerLng: null,
+      driveTimeMinutes: null,
+      volunteerName: null,
+      volunteerPhone: null,
+    },
+    {
+      id: 'MOCK-004',
+      foodType: 'Packaged Canned Goods',
+      category: 'packaged',
+      portions: 50,
+      kg: 30,
+      description: '50 canned goods: beans, corn, tuna, tomatoes, and soups. All unopened and within date.',
+      location: 'Harvest Market, Queens',
+      contactName: 'Patricia',
+      contactPhone: '(555) 444-7890',
+      donorPhone: '(555) 444-7890',
+      urgency: 'low',
+      shelfLife: 168,
+      co2Saved: 22,
+      status: 'available',
+      claimedBy: null,
+      claimedAt: null,
+      deliveredAt: null,
+      createdAt: now - (6 * 60 * 60 * 1000), // created 6h ago → 162h left
+      deviceId: 'seed-004',
+      lat: 40.7282,
+      lng: -73.7949,
+      donorLat: 40.7282,
+      donorLng: -73.7949,
+      imageUrl: null,
+      pickupType: null,
+      recipientName: null,
+      recipientLat: null,
+      recipientLng: null,
+      volunteerDeviceId: null,
+      volunteerLat: null,
+      volunteerLng: null,
+      driveTimeMinutes: null,
+      volunteerName: null,
+      volunteerPhone: null,
+    },
+    {
+      id: 'MOCK-005',
+      foodType: 'Beef Lasagna Trays',
+      category: 'cooked',
+      portions: 20,
+      kg: 15,
+      description: '20 large trays of homemade beef lasagna. Made with premium ground beef, ricotta, and marinara. Still warm.',
+      location: "Nonna's Kitchen, Harlem",
+      contactName: 'Rosa',
+      contactPhone: '(555) 555-0012',
+      donorPhone: '(555) 555-0012',
+      urgency: 'high',
+      shelfLife: 5,
+      co2Saved: 20,
+      status: 'volunteer_requested',
+      claimedBy: null,
+      claimedAt: null,
+      deliveredAt: null,
+      createdAt: now - (0.5 * 60 * 60 * 1000), // created 30min ago → 4.5h left
+      deviceId: 'seed-005',
+      lat: 40.8116,
+      lng: -73.9465,
+      donorLat: 40.8116,
+      donorLng: -73.9465,
+      imageUrl: null,
+      pickupType: 'volunteer',
+      recipientName: null,
+      recipientLat: null,
+      recipientLng: null,
+      volunteerDeviceId: null,
+      volunteerLat: null,
+      volunteerLng: null,
+      driveTimeMinutes: null,
+      volunteerName: null,
+      volunteerPhone: null,
+    },
+    {
+      id: 'MOCK-006',
+      foodType: 'Fruit Platters',
+      category: 'raw',
+      portions: 10,
+      kg: 12,
+      description: '10 large fruit platters with strawberries, grapes, melon, and pineapple. Prepared for a corporate event that was cancelled.',
+      location: 'Grand Hotel, Times Square',
+      contactName: 'James',
+      contactPhone: '(555) 333-8888',
+      donorPhone: '(555) 333-8888',
+      urgency: 'high',
+      shelfLife: 6,
+      co2Saved: 10,
+      status: 'available',
+      claimedBy: null,
+      claimedAt: null,
+      deliveredAt: null,
+      createdAt: now - (2 * 60 * 60 * 1000), // created 2h ago → 4h left
+      deviceId: 'seed-006',
+      lat: 40.758,
+      lng: -73.9855,
+      donorLat: 40.758,
+      donorLng: -73.9855,
+      imageUrl: null,
+      pickupType: null,
+      recipientName: null,
+      recipientLat: null,
+      recipientLng: null,
+      volunteerDeviceId: null,
+      volunteerLat: null,
+      volunteerLng: null,
+      driveTimeMinutes: null,
+      volunteerName: null,
+      volunteerPhone: null,
+    },
+  ];
+
+  _cachedDonations = [...mocks, ..._cachedDonations];
+  _saveToStorage(_cachedDonations);
+  setUserData('mocks_seeded', true);
+  emit('servo-donations-change');
+
+  // Sync to Firestore (fire-and-forget)
+  mocks.forEach((d) => {
+    setDoc(doc(db, 'donations', d.id), d).catch(() => {});
+  });
+}
+_seedMockDonations();
+
 // ── Stats cache (user-scoped) ──
 let _statsCache = (() => {
   const saved = getUserData('stats', null);
@@ -156,6 +391,7 @@ export async function createDonation({
   location, contactName, contactPhone, urgency, shelfLife, co2Saved,
   lat, lng,
   donorLat, donorLng,
+  imageUrl,
 }) {
   const id = 'UD-' + Date.now().toString(36);
   const donation = {
@@ -183,6 +419,7 @@ export async function createDonation({
     // ── Three-persona fields ──
     donorLat: donorLat || null,
     donorLng: donorLng || null,
+    imageUrl: imageUrl || null,
     pickupType: null,
     recipientName: null,
     recipientLat: null,
@@ -191,6 +428,8 @@ export async function createDonation({
     volunteerLat: null,
     volunteerLng: null,
     driveTimeMinutes: null,
+    volunteerName: null,
+    volunteerPhone: null,
   };
 
   // 1. Persist to localStorage instantly
@@ -363,7 +602,7 @@ export async function requestVolunteer(donationId, { recipientName, recipientLat
  * Volunteer accepts a pending request.
  * Status: 'volunteer_requested' → 'volunteer_accepted'
  */
-export async function acceptVolunteerRequest(donationId, { volunteerName, volunteerLat, volunteerLng }) {
+export async function acceptVolunteerRequest(donationId, { volunteerName, volunteerPhone, volunteerLat, volunteerLng }) {
   const donation = _cachedDonations.find((d) => d.id === donationId);
   if (!donation || donation.status !== 'volunteer_requested') return null;
 
@@ -372,6 +611,8 @@ export async function acceptVolunteerRequest(donationId, { volunteerName, volunt
     volunteerDeviceId: getDeviceId(),
     volunteerLat: volunteerLat ?? null,
     volunteerLng: volunteerLng ?? null,
+    volunteerName: volunteerName || null,
+    volunteerPhone: volunteerPhone || null,
   };
 
   _cachedDonations = _cachedDonations.map((d) => d.id === donationId ? { ...d, ...updates } : d);

@@ -4,6 +4,22 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // Proxy /api requests to our backend image generation server
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8787',
+        // Image generation can take 30-60s — don't let the proxy kill it
+        timeout: 120000,
+        configure: (proxy) => {
+          proxy.on('error', (err) => console.warn('[Proxy] Error:', err.message));
+        },
+      },
+      '/workspace': {
+        target: 'http://localhost:8787',
+      },
+    },
+  },
   build: {
     rollupOptions: {
       output: {

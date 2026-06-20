@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Map, { Marker, Popup } from 'react-map-gl/maplibre';
-import { Carrot, MapPin, Clock, Search, Phone, Hand, Navigation, Truck, Check, AlertTriangle } from 'lucide-react';
+import { Carrot, MapPin, Clock, Search, Phone, Hand, Navigation, Truck, Check, AlertTriangle, Utensils, ChevronRight } from 'lucide-react';
 import { claimDonationSelf, requestVolunteer, onDonationsChange, getMyDonations } from '../utils/donationStore';
 import { filterByProximity } from '../utils/geo';
 import { getDeviceId } from '../utils/deviceId';
@@ -204,6 +204,24 @@ function parseExpiryHours(shelfLife) {
  return 24;
 }
 
+// Calculate REMAINING hours (shelfLife - elapsed since createdAt)
+function getRemainingHours(donation) {
+  const total = parseExpiryHours(donation.shelfLife ?? donation.expiresIn);
+  const created = donation.createdAt || Date.now();
+  const elapsed = (Date.now() - created) / (1000 * 60 * 60); // hours
+  return Math.max(0, total - elapsed);
+}
+
+// Format remaining time nicely
+function formatRemaining(remainingHours) {
+  if (remainingHours <= 0) return 'Expired';
+  if (remainingHours < 1) return `${Math.round(remainingHours * 60)}min`;
+  if (remainingHours < 24) return `${Math.round(remainingHours * 10) / 10}h`;
+  const days = Math.floor(remainingHours / 24);
+  const hrs = Math.round(remainingHours % 24);
+  return `${days}d ${hrs}h`;
+}
+
 function getMarkerStyle(expiryStatus) {
  switch (expiryStatus) {
    case 'critical': return { radius: 12, fillColor: '#ef4444', fillOpacity: 0.9, color: '#dc2626', weight: 2 };
@@ -233,11 +251,26 @@ const FILTERS = [
 /* ------------------------------------------------------------------ */
 
 function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
+  const [step, setStep] = useState(1); // 1=choose type, 2=portions, 3=drive time (self only), 4=review
   const [selected, setSelected] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [driveTime, setDriveTime] = useState('');
   const [claimedPortions, setClaimedPortions] = useState(donation?.portions || 10);
-  const [timeWarning, setTimeWarning] = useState(null); // null | { driveMins, shelfHrs, phone }
+  const [timeWarning, setTimeWarning] = useState(null);
+
+  // Reset state when a new donation is claimed
+  const prevDonationId = useRef(null);
+  useEffect(() => {
+    if (donation?.id && donation.id !== prevDonationId.current) {
+      prevDonationId.current = donation.id;
+      setStep(1);
+      setSelected(null);
+      setConfirming(false);
+      setDriveTime('');
+      setClaimedPortions(donation.portions || 10);
+      setTimeWarning(null);
+    }
+  }, [donation?.id, donation?.portions]);
 
   if (!open || !donation) return null;
 
@@ -245,25 +278,36 @@ function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
   const driveMins = parseInt(driveTime) || 0;
   const driveHours = driveMins / 60;
 
-  async function handleConfirm() {
-    if (!selected || confirming) return;
+  function handleChooseType(type) {
+    setSelected(type);
+    setStep(2); // → portions
+  }
+
+  function handlePortionsConfirm() {
+    if (selected === 'self') {
+      setStep(3); // → drive time
+    } else {
+      setStep(4); // → review (no drive time for volunteer)
+    }
+  }
+
+  async function handleFinalConfirm() {
     if (selected === 'self' && (!driveTime || driveMins < 1)) {
       toast.error('Please enter estimated drive time');
       return;
     }
 
-    // Check drive time vs shelf life (with 30-min buffer for parking/walking)
+    // Check drive time vs shelf life
     if (selected === 'self' && shelfHours > 0) {
       const remainingAfterDrive = shelfHours - driveHours;
       if (remainingAfterDrive <= 0) {
-        // Drive time exceeds remaining shelf life
         setTimeWarning({
           driveMins,
           shelfHrs: shelfHours,
           phone: donation.contactPhone || null,
           donorName: donation.contactName || 'Food Donor',
         });
-        return; // Show warning, don't claim yet
+        return;
       }
     }
 
@@ -271,6 +315,45 @@ function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
     await onChoose(selected, selected === 'self' ? driveMins : null, claimedPortions);
     setConfirming(false);
   }
+
+  const stepIndicator = (
+    <div style={{ display: 'flex', gap: 6, marginBottom: 20, justifyContent: 'center' }}>
+      {[1, 2, selected === 'self' ? 3 : null, 4].filter(Boolean).map((s) => (
+        <div key={s} style={{
+          width: step === s ? 24 : 8, height: 8, borderRadius: 4,
+          background: step >= s ? '#F97316' : '#e2e8f0',
+          transition: 'all 0.3s ease',
+        }} />
+      ))}
+    </div>
+  );
+
+  const foodInfo = (
+    <div style={{
+      padding: '12px 16px', borderRadius: 12, marginBottom: 20,
+      background: '#f8fafc', border: '1px solid #f1f5f9',
+      display: 'flex', alignItems: 'center', gap: 10,
+    }}>
+      <div style={{
+        width: 40, height: 40, borderRadius: 10,
+        background: 'linear-gradient(135deg, #F97316, #EA580C)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      }}>
+        <Utensils size={18} color="#fff" />
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {donation.foodType || donation.type}
+        </div>
+        <div style={{ fontSize: 12, color: '#64748b' }}>
+          {donation.portions} portions available
+          {shelfHours > 0 && <span style={{ marginLeft: 4, color: shelfHours <= 6 ? '#ef4444' : shelfHours <= 24 ? '#ea580c' : '#16a34a', fontWeight: 600 }}>
+            · {shelfHours <= 6 ? '⚠️' : '🕐'} {shelfHours}h left
+          </span>}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <motion.div
@@ -286,11 +369,13 @@ function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
-        initial={{ scale: 0.9, y: 20 }}
-        animate={{ scale: 1, y: 0 }}
-        exit={{ scale: 0.9, y: 20 }}
+        key={step + (selected || '')}
+        initial={{ scale: 0.95, opacity: 0, y: 10 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.95, opacity: 0, y: 10 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 25 }}
         style={{
-          background: '#fff', borderRadius: 20, padding: 32,
+          background: '#fff', borderRadius: 20, padding: 28,
           maxWidth: 420, width: '100%',
           boxShadow: '0 25px 60px rgba(0,0,0,0.2)',
           fontFamily: 'var(--font-display)',
@@ -303,7 +388,6 @@ function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 200, damping: 20 }}
           >
-            {/* Warning icon + heading */}
             <div style={{ textAlign: 'center', marginBottom: 16 }}>
               <div style={{
                 width: 56, height: 56, borderRadius: 14,
@@ -322,8 +406,6 @@ function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
                 {' '}It may spoil before you arrive.
               </p>
             </div>
-
-            {/* Suggestion card */}
             <div style={{
               background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12,
               padding: 16, marginBottom: 16,
@@ -341,243 +423,313 @@ function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
                   <span><strong>Contact {timeWarning.donorName}</strong> — ask if they can hold it longer</span>
                 </div>
               </div>
-
-              {/* Donor phone */}
               {timeWarning.phone && (
-                <div style={{
-                  marginTop: 12, paddingTop: 12,
-                  borderTop: '1px solid #fed7aa',
-                  display: 'flex', alignItems: 'center', gap: 10,
-                }}>
-                  <a
-                    href={`tel:${timeWarning.phone}`}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 8,
-                      padding: '10px 18px', borderRadius: 10,
-                      background: '#F97316', color: '#fff', textDecoration: 'none',
-                      fontWeight: 700, fontSize: 14, flex: 1, justifyContent: 'center',
-                    }}
-                  >
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #fed7aa' }}>
+                  <a href={`tel:${timeWarning.phone}`} style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                    padding: '10px 18px', borderRadius: 10,
+                    background: '#F97316', color: '#fff', textDecoration: 'none',
+                    fontWeight: 700, fontSize: 14,
+                  }}>
                     <Phone size={16} /> Call {timeWarning.donorName}
                   </a>
                 </div>
               )}
-              {!timeWarning.phone && (
-                <div style={{
-                  marginTop: 12, paddingTop: 12,
-                  borderTop: '1px solid #fed7aa',
-                  fontSize: 12, color: '#94a3b8', textAlign: 'center',
-                }}>
-                  No phone number shared by the donor
-                </div>
-              )}
             </div>
-
-            {/* Action button */}
             <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <button
-                onClick={() => setTimeWarning(null)}
-                style={{
-                  padding: '12px 40px', borderRadius: 10,
-                  border: '1.5px solid #e2e8f0', background: '#fff',
-                  color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer',
-                }}
-              >
-                Go Back
-              </button>
+              <button onClick={() => setTimeWarning(null)} style={{
+                padding: '12px 40px', borderRadius: 10,
+                border: '1.5px solid #e2e8f0', background: '#fff',
+                color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+              }}>Go Back</button>
             </div>
           </motion.div>
         )}
 
-        {/* ── Normal Claim Choice UI ── */}
-        {!timeWarning && (
+        {/* ── Step 1: Choose pickup type ── */}
+        {!timeWarning && step === 1 && (
           <>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>
+            {stepIndicator}
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: 4, textAlign: 'center' }}>
               How will you pick up?
             </h3>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: 20 }}>
-              {donation.foodType || donation.type} — {donation.quantity || `${donation.portions} portions`}
-              {shelfHours > 0 && <span style={{ marginLeft: 6, color: shelfHours <= 6 ? '#ef4444' : shelfHours <= 24 ? '#ea580c' : '#16a34a', fontWeight: 600 }}>
-                · Expires in {shelfHours}h
-              </span>}
-            </p>
+            {foodInfo}
 
-            {/* Self pickup option */}
+            {/* Self pickup */}
             <div
-              onClick={() => setSelected('self')}
+              onClick={() => handleChooseType('self')}
               style={{
-                padding: 16, borderRadius: 12, border: `2px solid ${selected === 'self' ? '#F97316' : '#e2e8f0'}`,
-                background: selected === 'self' ? '#fff7ed' : '#fff',
-                cursor: 'pointer', marginBottom: 10, display: 'flex', gap: 12, alignItems: 'center',
+                padding: 16, borderRadius: 12, border: '2px solid #e2e8f0',
+                background: '#fff', cursor: 'pointer', marginBottom: 10,
+                display: 'flex', gap: 12, alignItems: 'center',
                 transition: 'all 0.2s',
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#F97316'; e.currentTarget.style.background = '#fff7ed'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.background = '#fff'; }}
             >
               <div style={{
                 width: 40, height: 40, borderRadius: 10,
-                background: selected === 'self' ? 'rgba(249,115,22,0.15)' : '#f1f5f9',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
-                <Carrot size={20} color={selected === 'self' ? '#F97316' : '#94a3b8'} />
+                <Carrot size={20} color="#F97316" />
               </div>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>Self Pickup</div>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Drive to the donor location</div>
               </div>
+              <ChevronRight size={18} color="#94a3b8" style={{ marginLeft: 'auto' }} />
             </div>
 
-            {/* Volunteer option */}
+            {/* Volunteer */}
             <div
-              onClick={() => setSelected('volunteer')}
+              onClick={() => handleChooseType('volunteer')}
               style={{
-                padding: 16, borderRadius: 12, border: `2px solid ${selected === 'volunteer' ? '#3b82f6' : '#e2e8f0'}`,
-                background: selected === 'volunteer' ? '#eff6ff' : '#fff',
-                cursor: 'pointer', marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center',
+                padding: 16, borderRadius: 12, border: '2px solid #e2e8f0',
+                background: '#fff', cursor: 'pointer', marginBottom: 16,
+                display: 'flex', gap: 12, alignItems: 'center',
                 transition: 'all 0.2s',
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#3b82f6'; e.currentTarget.style.background = '#eff6ff'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.background = '#fff'; }}
             >
               <div style={{
                 width: 40, height: 40, borderRadius: 10,
-                background: selected === 'volunteer' ? 'rgba(59,130,246,0.15)' : '#f1f5f9',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
-                <Truck size={20} color={selected === 'volunteer' ? '#3b82f6' : '#94a3b8'} />
+                <Truck size={20} color="#3b82f6" />
               </div>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>Request Volunteer</div>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Someone else picks up and delivers</div>
               </div>
+              <ChevronRight size={18} color="#94a3b8" style={{ marginLeft: 'auto' }} />
             </div>
 
-            {/* Portions needed */}
-            {selected && (
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: '#334155', display: 'block', marginBottom: 6 }}>
-                  How many people do you need food for?
-                </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <button
-                    onClick={() => setClaimedPortions(Math.max(1, claimedPortions - 1))}
-                    style={{
-                      width: 36, height: 36, borderRadius: 10, border: '1.5px solid #e2e8f0',
-                      background: '#fff', fontSize: 18, fontWeight: 600, cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: '#64748b', flexShrink: 0,
-                    }}
-                  >
-                    −
-                  </button>
-                  <input
-                    type="number"
-                    min="1"
-                    max={donation.portions || 100}
-                    value={claimedPortions}
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value) || 1;
-                      setClaimedPortions(Math.max(1, Math.min(v, donation.portions || 100)));
-                    }}
-                    style={{
-                      width: 70, padding: '10px 14px', borderRadius: 10,
-                      border: '1.5px solid #e2e8f0', fontSize: 16, fontWeight: 700,
-                      outline: 'none', textAlign: 'center', boxSizing: 'border-box',
-                      fontFamily: 'var(--font-display)',
-                    }}
-                    onFocus={(e) => e.target.style.borderColor = '#F97316'}
-                    onBlur={(e) => e.target.style.borderColor = '#e2e8f0'}
-                  />
-                  <button
-                    onClick={() => setClaimedPortions(Math.min(donation.portions || 100, claimedPortions + 1))}
-                    style={{
-                      width: 36, height: 36, borderRadius: 10, border: '1.5px solid #e2e8f0',
-                      background: '#fff', fontSize: 18, fontWeight: 600, cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: '#64748b', flexShrink: 0,
-                    }}
-                  >
-                    +
-                  </button>
-                  <span style={{ fontSize: 13, color: '#94a3b8', fontWeight: 500 }}>
-                    of {donation.portions} available
-                  </span>
-                </div>
-                {claimedPortions < (donation.portions || 0) && (
-                  <div style={{
-                    marginTop: 8, padding: '8px 12px', borderRadius: 8,
-                    background: 'rgba(34,197,94,0.08)', border: '1px solid #bbf7d0',
-                    fontSize: 12, fontWeight: 600, color: '#15803d',
-                    display: 'flex', alignItems: 'center', gap: 6,
-                  }}>
-                    <Check size={13} />
-                    {donation.portions - claimedPortions} portions will stay available for others
-                  </div>
-                )}
-              </div>
-            )}
+            <button onClick={onClose} style={{
+              width: '100%', padding: '12px 16px', borderRadius: 10,
+              border: '1.5px solid #e2e8f0', background: '#fff',
+              color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+            }}>Cancel</button>
+          </>
+        )}
 
-            {/* Drive time for self pickup */}
-            {selected === 'self' && (
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: '#334155', display: 'block', marginBottom: 6 }}>
-                  Estimated drive time (minutes)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={driveTime}
-                  onChange={(e) => setDriveTime(e.target.value)}
-                  placeholder="e.g. 15"
+        {/* ── Step 2: How many portions? ── */}
+        {!timeWarning && step === 2 && (
+          <>
+            {stepIndicator}
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: 4, textAlign: 'center' }}>
+              How much do you need?
+            </h3>
+            {foodInfo}
+
+            <div style={{
+              textAlign: 'center', padding: '20px 0',
+            }}>
+              <label style={{ fontSize: 13, fontWeight: 600, color: '#64748b', display: 'block', marginBottom: 12 }}>
+                Number of portions for your group
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+                <button
+                  onClick={() => setClaimedPortions(Math.max(1, claimedPortions - 1))}
                   style={{
-                    width: '100%', padding: '10px 14px', borderRadius: 10,
-                    border: '1.5px solid #e2e8f0', fontSize: 14,
-                    outline: 'none', boxSizing: 'border-box',
+                    width: 44, height: 44, borderRadius: 12, border: '1.5px solid #e2e8f0',
+                    background: '#fff', fontSize: 22, fontWeight: 600, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#64748b', transition: 'all 0.15s',
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#F97316'}
-                  onBlur={(e) => e.target.style.borderColor = '#e2e8f0'}
-                />
-                {/* Live time indicator */}
-                {driveMins > 0 && shelfHours > 0 && (
-                  <div style={{
-                    marginTop: 8, padding: '8px 12px', borderRadius: 8,
-                    background: driveHours >= shelfHours ? 'rgba(239,68,68,0.08)' : driveHours >= shelfHours * 0.7 ? 'rgba(234,179,8,0.08)' : 'rgba(34,197,94,0.08)',
-                    border: `1px solid ${driveHours >= shelfHours ? '#fecaca' : driveHours >= shelfHours * 0.7 ? '#fef3c7' : '#bbf7d0'}`,
-                    fontSize: 12, fontWeight: 600,
-                    color: driveHours >= shelfHours ? '#dc2626' : driveHours >= shelfHours * 0.7 ? '#b45309' : '#15803d',
-                    display: 'flex', alignItems: 'center', gap: 6,
-                  }}>
-                    {driveHours >= shelfHours ? <AlertTriangle size={13} /> : <Clock size={13} />}
-                    {driveHours >= shelfHours
-                      ? `Food may expire before you arrive (${shelfHours}h left, ${driveMins}m drive)`
-                      : driveHours >= shelfHours * 0.7
-                        ? `Tight — only ${Math.round((shelfHours - driveHours) * 60)}min buffer after arrival`
-                        : `You'll have ~${Math.round((shelfHours - driveHours) * 60)}min after arrival`
-                    }
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#F97316'; e.currentTarget.style.color = '#F97316'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.color = '#64748b'; }}
+                >
+                  −
+                </button>
+                <div style={{ minWidth: 80, textAlign: 'center' }}>
+                  <div style={{ fontSize: 48, fontWeight: 800, color: '#0f172a', fontFamily: 'var(--font-display)', lineHeight: 1 }}>
+                    {claimedPortions}
                   </div>
-                )}
+                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
+                    of {donation.portions} available
+                  </div>
+                </div>
+                <button
+                  onClick={() => setClaimedPortions(Math.min(donation.portions || 100, claimedPortions + 1))}
+                  style={{
+                    width: 44, height: 44, borderRadius: 12, border: '1.5px solid #e2e8f0',
+                    background: '#fff', fontSize: 22, fontWeight: 600, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#64748b', transition: 'all 0.15s',
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#F97316'; e.currentTarget.style.color = '#F97316'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.color = '#64748b'; }}
+                >
+                  +
+                </button>
               </div>
-            )}
+              {claimedPortions < (donation.portions || 0) && (
+                <div style={{
+                  marginTop: 16, padding: '8px 14px', borderRadius: 10,
+                  background: 'rgba(34,197,94,0.08)', border: '1px solid #bbf7d0',
+                  fontSize: 13, fontWeight: 600, color: '#15803d',
+                  display: 'inline-flex', alignItems: 'center', gap: 6,
+                }}>
+                  <Check size={14} />
+                  {donation.portions - claimedPortions} portions stay available for others
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+              <button onClick={() => setStep(1)} style={{
+                flex: 1, padding: '12px 16px', borderRadius: 10,
+                border: '1.5px solid #e2e8f0', background: '#fff',
+                color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+              }}>Back</button>
+              <button onClick={handlePortionsConfirm} style={{
+                flex: 1, padding: '12px 16px', borderRadius: 10, border: 'none',
+                background: '#F97316', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer',
+              }}>Next</button>
+            </div>
+          </>
+        )}
+
+        {/* ── Step 3: Drive time (self pickup only) ── */}
+        {!timeWarning && step === 3 && (
+          <>
+            {stepIndicator}
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: 4, textAlign: 'center' }}>
+              How long to drive there?
+            </h3>
+            {foodInfo}
+
+            <div style={{ padding: '16px 0' }}>
+              <label style={{ fontSize: 13, fontWeight: 600, color: '#64748b', display: 'block', marginBottom: 10, textAlign: 'center' }}>
+                Estimated drive time in minutes
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={driveTime}
+                onChange={(e) => setDriveTime(e.target.value)}
+                placeholder="e.g. 15"
+                autoFocus
+                style={{
+                  width: '100%', padding: '14px 18px', borderRadius: 12,
+                  border: '2px solid #e2e8f0', fontSize: 20, fontWeight: 700,
+                  outline: 'none', boxSizing: 'border-box',
+                  fontFamily: 'var(--font-display)', textAlign: 'center',
+                  transition: 'border-color 0.2s',
+                }}
+                onFocus={(e) => e.target.style.borderColor = '#F97316'}
+                onBlur={(e) => e.target.style.borderColor = '#e2e8f0'}
+              />
+              {driveMins > 0 && shelfHours > 0 && (
+                <div style={{
+                  marginTop: 12, padding: '10px 14px', borderRadius: 10,
+                  background: driveHours >= shelfHours ? 'rgba(239,68,68,0.08)' : driveHours >= shelfHours * 0.7 ? 'rgba(234,179,8,0.08)' : 'rgba(34,197,94,0.08)',
+                  border: `1px solid ${driveHours >= shelfHours ? '#fecaca' : driveHours >= shelfHours * 0.7 ? '#fef3c7' : '#bbf7d0'}`,
+                  fontSize: 13, fontWeight: 600,
+                  color: driveHours >= shelfHours ? '#dc2626' : driveHours >= shelfHours * 0.7 ? '#b45309' : '#15803d',
+                  display: 'flex', alignItems: 'center', gap: 8,
+                }}>
+                  {driveHours >= shelfHours ? <AlertTriangle size={15} /> : <Clock size={15} />}
+                  {driveHours >= shelfHours
+                    ? `Food may expire before you arrive (${shelfHours}h left, ${driveMins}m drive)`
+                    : driveHours >= shelfHours * 0.7
+                      ? `Tight — only ${Math.round((shelfHours - driveHours) * 60)}min buffer after arrival`
+                      : `You'll have ~${Math.round((shelfHours - driveHours) * 60)}min after arrival`
+                  }
+                </div>
+              )}
+            </div>
 
             <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => setStep(2)} style={{
+                flex: 1, padding: '12px 16px', borderRadius: 10,
+                border: '1.5px solid #e2e8f0', background: '#fff',
+                color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+              }}>Back</button>
               <button
-                onClick={onClose}
+                onClick={() => setStep(4)}
+                disabled={!driveTime || driveMins < 1}
                 style={{
-                  flex: 1, padding: '12px 16px', borderRadius: 10,
-                  border: '1.5px solid #e2e8f0', background: '#fff',
-                  color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+                  flex: 1, padding: '12px 16px', borderRadius: 10, border: 'none',
+                  background: driveTime && driveMins >= 1 ? '#F97316' : '#e2e8f0',
+                  color: driveTime && driveMins >= 1 ? '#fff' : '#94a3b8',
+                  fontWeight: 700, fontSize: 14, cursor: driveTime && driveMins >= 1 ? 'pointer' : 'not-allowed',
+                }}
+              >Review</button>
+            </div>
+          </>
+        )}
+
+        {/* ── Step 4: Review & Confirm ── */}
+        {!timeWarning && step === 4 && (
+          <>
+            {stepIndicator}
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: 16, textAlign: 'center' }}>
+              Confirm your claim
+            </h3>
+
+            <div style={{
+              padding: 16, borderRadius: 14, marginBottom: 20,
+              background: selected === 'self' ? '#fff7ed' : '#eff6ff',
+              border: `1.5px solid ${selected === 'self' ? '#fed7aa' : '#bfdbfe'}`,
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                <div style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  background: selected === 'self' ? 'rgba(249,115,22,0.15)' : 'rgba(59,130,246,0.15)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {selected === 'self' ? <Carrot size={18} color="#F97316" /> : <Truck size={18} color="#3b82f6" />}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
+                    {selected === 'self' ? 'Self Pickup' : 'Volunteer Delivery'}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: '#64748b' }}>Food</span>
+                  <span style={{ fontWeight: 600, color: '#0f172a' }}>{donation.foodType || donation.type}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: '#64748b' }}>Portions</span>
+                  <span style={{ fontWeight: 700, color: '#F97316' }}>{claimedPortions}</span>
+                </div>
+                {selected === 'self' && driveMins > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Drive time</span>
+                    <span style={{ fontWeight: 600, color: '#0f172a' }}>{driveMins} min</span>
+                  </div>
+                )}
+                {shelfHours > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Expires in</span>
+                    <span style={{ fontWeight: 600, color: shelfHours <= 6 ? '#ef4444' : shelfHours <= 24 ? '#ea580c' : '#16a34a' }}>{shelfHours}h</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => setStep(selected === 'self' ? 3 : 2)} style={{
+                flex: 1, padding: '12px 16px', borderRadius: 10,
+                border: '1.5px solid #e2e8f0', background: '#fff',
+                color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+              }}>Back</button>
+              <button
+                onClick={handleFinalConfirm}
+                disabled={confirming}
+                style={{
+                  flex: 1.5, padding: '12px 16px', borderRadius: 10, border: 'none',
+                  background: confirming ? '#94a3b8' : selected === 'self' ? 'linear-gradient(135deg, #F97316, #EA580C)' : 'linear-gradient(135deg, #3b82f6, #2563eb)',
+                  color: '#fff', fontWeight: 700, fontSize: 14, cursor: confirming ? 'wait' : 'pointer',
+                  boxShadow: `0 4px 16px ${selected === 'self' ? 'rgba(249,115,22,0.3)' : 'rgba(59,130,246,0.3)'}`,
                 }}
               >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirm}
-                disabled={!selected || confirming}
-                style={{
-                  flex: 1, padding: '12px 16px', borderRadius: 10,
-                  border: 'none',
-                  background: selected ? (selected === 'self' ? '#F97316' : '#3b82f6') : '#e2e8f0',
-                  color: selected ? '#fff' : '#94a3b8',
-                  fontWeight: 600, fontSize: 14, cursor: selected ? 'pointer' : 'not-allowed',
-                }}
-              >
-                {confirming ? 'Processing...' : 'Confirm'}
+                {confirming ? 'Processing...' : selected === 'self' ? '🚗 Confirm Pickup' : '🤝 Confirm Request'}
               </button>
             </div>
           </>
@@ -591,8 +743,8 @@ function ClaimChoiceModal({ open, donation, onChoose, onClose }) {
 /* PopupContent — renders inside a MapLibre Popup */
 /* ------------------------------------------------------------------ */
 
-function PopupContent({ donation, onClaim }) {
- const hours = parseExpiryHours(donation.shelfLife ?? donation.expiresIn);
+function PopupContent({ donation, onClaim, remainingHours }) {
+ const hours = remainingHours ?? getRemainingHours(donation);
  const isUserDonation = isOwnDonation(donation);
  const isClaimed = donation.status === 'claimed';
  const isVolReq = donation.status === 'volunteer_requested';
@@ -602,6 +754,13 @@ function PopupContent({ donation, onClaim }) {
 
  return (
  <div className="popup-content">
+ {donation.imageUrl && (
+ <div style={{ width: 'calc(100% + 32px)', marginLeft: -16, marginTop: -16, height: 140, overflow: 'hidden', borderRadius: '12px 12px 0 0', marginBottom: 12, background: '#f8fafc' }}>
+   <img src={donation.imageUrl} alt={donation.foodType}
+     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+     onError={(e) => { e.target.style.display = 'none'; }} />
+ </div>
+ )}
  <div className="popup-header">
  <span className="popup-donor">{donation.donor || donation.foodType || 'Food Donation'}</span>
  {isUserDonation && <span style={{ fontSize: 10, background: '#fff7ed', color: '#ea580c', border: '1px solid #fed7aa', borderRadius: 12, padding: '2px 8px', fontWeight: 600 }}>Yours</span>}
@@ -609,7 +768,7 @@ function PopupContent({ donation, onClaim }) {
  <div className="popup-meta">{donation.type || donation.foodType} &middot; {donation.quantity || `${donation.portions} portions`}</div>
  <div className="popup-expiry">
  <span className={getBadgeClass(donation.expiryStatus || (hours <= 6 ? 'critical' : hours <= 24 ? 'expiring' : 'fresh'))}>
- {isDelivered ? 'Delivered' : isBusy ? 'Claimed' : `Expires in ${hours}h`}
+ {isDelivered ? 'Delivered' : isBusy ? 'Claimed' : `Expires in ${formatRemaining(hours)}`}
  </span>
  </div>
  {/* Clickable phone */}
@@ -652,7 +811,15 @@ function PopupContent({ donation, onClaim }) {
  )}
  {isBusy && !isDelivered && (
  <div style={{ padding: '6px 12px', background: 'rgba(249,115,22,0.08)', borderRadius: 8, fontSize: 12, color: '#EA580C', fontWeight: 600, marginTop: 4 }}>
- {isVolReq ? ' Waiting for volunteer' : isVolAcc ? ' Volunteer assigned' : `Claimed by ${donation.claimedBy?.name || 'someone'}`}
+ {isVolReq ? ' Waiting for volunteer' : isVolAcc ? ` ${donation.volunteerName || 'Volunteer'} is delivering` : `Claimed by ${donation.claimedBy?.name || 'someone'}`}
+ </div>
+ )}
+ {isVolAcc && donation.volunteerPhone && (
+ <div style={{ fontSize: 12, marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+   <Phone size={11} style={{ color: '#3b82f6' }} />
+   <a href={`tel:${donation.volunteerPhone}`} style={{ color: '#3b82f6', textDecoration: 'none', fontWeight: 600 }}>
+     {donation.volunteerPhone}
+   </a>
  </div>
  )}
  {isDelivered && (
@@ -672,7 +839,7 @@ function PopupContent({ donation, onClaim }) {
 /* ------------------------------------------------------------------ */
 
 function DonationCard({ donation, isSelected, onSelect, onFlyTo, onClaim }) {
- const hours = parseExpiryHours(donation.shelfLife ?? donation.expiresIn);
+ const hours = getRemainingHours(donation);
  const isUserDonation = isOwnDonation(donation);
  const isClaimed = donation.status === 'claimed';
  const isVolunteerReq = donation.status === 'volunteer_requested';
@@ -689,10 +856,17 @@ function DonationCard({ donation, isSelected, onSelect, onFlyTo, onClaim }) {
    className={`donation-card ${isSelected ? 'selected' : ''}`}
    onClick={() => onSelect(donation)}
  >
+   {donation.imageUrl && (
+     <div style={{ width: '100%', height: 80, borderRadius: 8, overflow: 'hidden', marginBottom: 8, background: '#f8fafc' }}>
+       <img src={donation.imageUrl} alt={donation.foodType}
+         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+         onError={(e) => { e.target.style.display = 'none'; }} />
+     </div>
+   )}
    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
        <span className={getBadgeClass(donation.expiryStatus || (hours <= 6 ? 'critical' : hours <= 24 ? 'expiring' : 'fresh'))}>
-         {isDelivered ? 'Delivered' : isBusy ? 'Claimed' : `${hours}h left`}
+         {isDelivered ? 'Delivered' : isBusy ? 'Claimed' : `${formatRemaining(hours)} left`}
        </span>
        {isUserDonation && <span style={{ fontSize: 10, background: '#fff7ed', color: '#ea580c', border: '1px solid #fed7aa', borderRadius: 12, padding: '2px 6px', fontWeight: 600 }}>Yours</span>}
      </div>
@@ -754,6 +928,7 @@ export default function LiveRadarMap() {
  const [donations, setDonations] = useState([]);
  const [activeFilter, setActiveFilter] = useState('all');
  const [selectedDonation, setSelectedDonation] = useState(null);
+ const [, setTick] = useState(0); // force re-render for live countdowns
 
  // Claim flow state
  const [claimPhase, setClaimPhase] = useState(null); // null | 'name' | 'choice' | 'route'
@@ -771,6 +946,34 @@ export default function LiveRadarMap() {
    });
    return unsub;
  }, []);
+
+ // Live countdown timer — ticks every 60s to update expiry badges
+ useEffect(() => {
+   const interval = setInterval(() => setTick(t => t + 1), 60000);
+   return () => clearInterval(interval);
+ }, []);
+
+ // Track donation status changes for toasts (volunteer accepted, delivered)
+ const prevDonationsRef = useRef(donations);
+ useEffect(() => {
+   if (!profile?.name) { prevDonationsRef.current = donations; return; }
+   const prev = prevDonationsRef.current;
+   for (const curr of donations) {
+     const p = prev.find(d => d.id === curr.id);
+     if (!p) continue;
+     // volunteer_requested → volunteer_accepted (for current user's claim)
+     if (p.status === 'volunteer_requested' && curr.status === 'volunteer_accepted'
+         && curr.claimedBy?.name === profile.name && curr.volunteerName) {
+       toast.success(`Order accepted! ${curr.volunteerName} is on the way. 🎉`, { duration: 6000, icon: null });
+     }
+     // any → delivered (for current user's claim)
+     if (p.status !== 'delivered' && curr.status === 'delivered'
+         && curr.claimedBy?.name === profile.name) {
+       toast.success('Your order has been delivered! 🎉', { duration: 5000 });
+     }
+   }
+   prevDonationsRef.current = donations;
+ }, [donations, profile?.name]);
 
  // Filter: first by proximity (large radius so all are included when no profile),
  // then by category. The old code passed activeFilter as radiusKm which caused
@@ -854,7 +1057,7 @@ export default function LiveRadarMap() {
          recipientLat: profile?.lat,
          recipientLng: profile?.lng,
        });
-       toast.success('Volunteer request sent!');
+       toast.success('Order claimed! Waiting for a volunteer...', { duration: 5000 });
        resetClaimFlow();
      }
    } catch (err) {

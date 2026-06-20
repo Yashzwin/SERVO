@@ -1,10 +1,11 @@
 import React, { Suspense, useEffect, useState, useCallback } from 'react'
-import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Toaster } from 'react-hot-toast'
 import ErrorBoundary from './components/ErrorBoundary'
 import LoadingFallback from './components/LoadingFallback'
 import WelcomeModal from './components/WelcomeModal'
+import AiChatAssistant from './components/AiChatAssistant'
 import { getUserProfile, isProfileComplete } from './utils/userProfile'
 import { registerOnboardingTrigger, unregisterOnboardingTrigger } from './utils/onboarding'
 import RequireAuth from './components/RequireAuth'
@@ -17,6 +18,7 @@ import Footer from './components/Footer'
 // Lazy-loaded route components
 const HeroSection = React.lazy(() => import('./components/HeroSection'))
 const HowItWorks = React.lazy(() => import('./components/HowItWorks'))
+const ScrollVideoSection = React.lazy(() => import('./components/ScrollVideoSection'))
 const LiveRadarMap = React.lazy(() => import('./components/LiveRadarMap'))
 const FoodScanner = React.lazy(() => import('./components/FoodScanner'))
 const SmartMatcher = React.lazy(() => import('./components/SmartMatcher'))
@@ -31,6 +33,7 @@ const Settings = React.lazy(() => import('./pages/Settings'))
 const ActivePickup = React.lazy(() => import('./pages/ActivePickup'))
 const ActiveDelivery = React.lazy(() => import('./pages/ActiveDelivery'))
 const NotFound = React.lazy(() => import('./pages/NotFound'))
+const Docs = React.lazy(() => import('./pages/Docs'))
 
 // Scroll to top on route change
 function ScrollToTop() {
@@ -61,7 +64,7 @@ function AnimatedRoutes() {
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><HeroSection /><HowItWorks /><ResponsibleAI /></PageWrapper></Suspense>} />
+        <Route path="/" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><HeroSection /><ScrollVideoSection /><HowItWorks /></PageWrapper></Suspense>} />
         <Route path="/map" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><RequireAuth><LiveRadarMap /></RequireAuth></PageWrapper></Suspense>} />
         <Route path="/scanner" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><RequireAuth><FoodScanner /></RequireAuth></PageWrapper></Suspense>} />
         <Route path="/match" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><RequireAuth><SmartMatcher /></RequireAuth></PageWrapper></Suspense>} />
@@ -72,16 +75,63 @@ function AnimatedRoutes() {
         <Route path="/ai-ethics" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><AiEthics /></PageWrapper></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><RequireAuth><Settings /></RequireAuth></PageWrapper></Suspense>} />
         <Route path="/volunteer" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><RequireAuth><Volunteer /></RequireAuth></PageWrapper></Suspense>} />
+        <Route path="/docs" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><Docs /></PageWrapper></Suspense>} />
         <Route path="*" element={<Suspense fallback={<LoadingFallback />}><PageWrapper><NotFound /></PageWrapper></Suspense>} />
       </Routes>
     </AnimatePresence>
   )
 }
 
-function AppRoutes() {
+function AppRoutes({ onOpenChat }) {
   return (
     <>
-      <Navbar />
+      <Navbar onOpenChat={onOpenChat} />
+
+      {/* Floating Docs chip — top right, below navbar */}
+      <motion.div
+        initial={{ opacity: 0, y: -12, scale: 0.9 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ delay: 0.6, duration: 0.4, type: 'spring', stiffness: 260, damping: 20 }}
+        style={{ position: 'fixed', top: 70, right: 20, zIndex: 996 }}
+      >
+        <Link
+          to="/docs"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            padding: '5px 12px',
+            borderRadius: 8,
+            background: 'rgba(255,255,255,0.9)',
+            backdropFilter: 'blur(8px)',
+            border: '1px solid #e2e8f0',
+            color: '#64748b',
+            fontSize: 12,
+            fontWeight: 600,
+            textDecoration: 'none',
+            fontFamily: "'Space Grotesk', system-ui, sans-serif",
+            boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+            transition: 'all 0.25s ease',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = '#F97316';
+            e.currentTarget.style.color = '#F97316';
+            e.currentTarget.style.boxShadow = '0 2px 10px rgba(249,115,22,0.2)';
+            e.currentTarget.style.transform = 'translateY(-1px)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = '#e2e8f0';
+            e.currentTarget.style.color = '#64748b';
+            e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,0.06)';
+            e.currentTarget.style.transform = 'translateY(0)';
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+          </svg>
+          Docs
+        </Link>
+      </motion.div>
       <AnimatedRoutes />
       <Routes>
         <Route path="/active-pickup" element={<Suspense fallback={<LoadingFallback />}><ActivePickup /></Suspense>} />
@@ -97,6 +147,7 @@ function AppInner() {
   const [, setUserProfile] = useState(() => getUserProfile());
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [pendingRoute, setPendingRoute] = useState(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const navigate = useNavigate();
 
   // Register the global trigger
@@ -118,6 +169,7 @@ function AppInner() {
     <>
       <ParticleBurst />
       <WelcomeModal open={onboardingOpen} onComplete={handleOnboardingComplete} pendingRoute={pendingRoute} />
+      <AiChatAssistant isOpen={chatOpen} onClose={() => setChatOpen(false)} />
       <Toaster
         position="top-right"
         toastOptions={{
@@ -137,7 +189,7 @@ function AppInner() {
           error: { iconTheme: { primary: 'var(--danger)', secondary: '#ffffff' } },
         }}
       />
-      <AppRoutes />
+      <AppRoutes onOpenChat={() => setChatOpen(true)} />
     </>
   );
 }

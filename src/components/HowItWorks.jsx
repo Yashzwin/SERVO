@@ -10,28 +10,28 @@ const steps = [
     number: '01',
     title: 'Detect',
     description: 'Describe surplus food and SERVO instantly identifies type, freshness, and urgency.',
-    image: 'https://images.unsplash.com/photo-1606787366850-de6330128bfc?w=480&h=320&fit=crop',
+    image: '/1.png',
   },
   {
     icon: BrainCircuit,
     number: '02',
     title: 'Analyze',
     description: 'AI assesses freshness, urgency, and estimated meals — in seconds.',
-    image: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=480&h=320&fit=crop',
+    image: '/2.png',
   },
   {
     icon: Target,
     number: '03',
     title: 'Match',
     description: 'Find the closest shelter, pantry, or kitchen that needs exactly this.',
-    image: 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?w=480&h=320&fit=crop',
+    image: '/3.png',
   },
   {
     icon: Rocket,
     number: '04',
     title: 'Rescue',
     description: 'Volunteer picks up, delivers. Food goes from waste to plate.',
-    image: 'https://images.unsplash.com/photo-1593113598332-cd288d649433?w=480&h=320&fit=crop',
+    image: '/4.png',
   },
 ];
 

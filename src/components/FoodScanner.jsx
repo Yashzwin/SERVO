@@ -4,15 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import {
  ScanLine, Leaf, Clock, Users, AlertTriangle,
  Lightbulb, Heart, ChevronRight, Trash2, CheckCircle, Bot,
- Utensils, Package, Salad, CircleDot, ShieldCheck, MapPin, Check, List, X
+ Utensils, Package, Salad, CircleDot, ShieldCheck, MapPin, Check, List, X, Image, Camera
 } from 'lucide-react';
 import { analyzeFoodWithAI } from '../utils/aiEngine';
 import { createDonation, getDonations, getMyDonations, onDonationsChange, deleteDonation } from '../utils/donationStore';
 import { getUserProfile } from '../utils/userProfile';
+import { generateFoodImage } from '../utils/foodImageGenerator';
 import TextReveal from './TextReveal';
+import { addPost } from '../utils/appStore';
 import toast from 'react-hot-toast';
 import liquidMotion from '../utils/liquidMotion';
-import { getUserData, setUserData, removeUserData } from '../utils/storage';
 
 /* ------------------------------------------------------------------ */
 /* Scoped CSS */
@@ -53,17 +54,17 @@ const scopedCSS = `
 
  .scanner-textarea {
  width: 100%;
- min-height: 140px;
  border: 2px solid #e2e8f0;
  border-radius: 14px;
- padding: 16px 20px;
- font-size: 15px;
+ padding: 12px 18px;
+ font-size: 14px;
  font-family: var(--font-display);
  color: #0f172a;
  background: #f8fafc;
- resize: vertical;
+ resize: none;
+ overflow: hidden;
  transition: border-color 0.25s ease;
- line-height: 1.6;
+ line-height: 1.5;
  }
  .scanner-textarea:focus { outline: none; border-color: #F97316; background: #fff; }
  .scanner-textarea::placeholder { color: #94a3b8; }
@@ -296,6 +297,47 @@ const scopedCSS = `
  .results-grid { grid-template-columns: repeat(2, 1fr); }
  .scanner-tabs { flex-direction: column; align-items: stretch; }
  }
+
+ /* Food image preview */
+ .food-image-preview {
+   border-radius: 12px;
+   overflow: hidden;
+   margin-bottom: 20px;
+   background: #f8fafc;
+   border: 1px solid #e2e8f0;
+   max-width: 320px;
+   margin-left: auto;
+   margin-right: auto;
+ }
+ .food-image-preview img {
+   width: 100%;
+   display: block;
+   image-rendering: auto;
+ }
+ .food-image-preview-caption {
+   padding: 8px 14px;
+   font-size: 11px;
+   color: #94a3b8;
+   text-align: center;
+   font-family: var(--font-display);
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   gap: 6px;
+ }
+ .food-image-skeleton {
+   width: 320px;
+   aspect-ratio: 1;
+   margin: 0 auto 20px;
+   background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+   background-size: 200% 100%;
+   animation: skeleton-shimmer 1.5s ease-in-out infinite;
+   border-radius: 12px;
+ }
+ @keyframes skeleton-shimmer {
+   0% { background-position: 200% 0; }
+   100% { background-position: -200% 0; }
+ }
 `;
 
 /* ------------------------------------------------------------------ */
@@ -376,42 +418,33 @@ function StatusBadge({ status }) {
 /* Main Component */
 /* ------------------------------------------------------------------ */
 
-// Persist scanner state across navigation (user-scoped)
-function loadScannerState() {
-  return getUserData('scanner_state', null);
-}
-
-function saveScannerState(state) {
-  setUserData('scanner_state', state);
-}
-
-function clearScannerState() {
-  removeUserData('scanner_state');
-}
-
 export default function FoodScanner() {
   const navigate = useNavigate();
 
-  // Load persisted state (result, description, contacts) so it survives navigation
-  const initialSavedState = loadScannerState() || {};
-
   const [activeTab] = useState('text');
-  const [description, setDescription] = useState(() => initialSavedState.description || '');
+  const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(() => initialSavedState.result || null);
+  const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [posting, setPosting] = useState(false);
-  const cancelledRef = useRef(false); // true while user cancelled mid-scan
+  const cancelledRef = useRef(false);
+
+  // AI Food Image Generation
+  const [generatedImageUrl, setGeneratedImageUrl] = useState(null);
+  const [imageLoading, setImageLoading] = useState(false);
+
+  // Donor's own image upload
+  const [donorImageUrl, setDonorImageUrl] = useState(null);
+  const fileInputRef = useRef(null);
 
   // Contact fields for donor — always use profile as source of truth
   const [contactName, setContactName] = useState(() => {
     const profile = getUserProfile();
-    return profile?.name || initialSavedState.contactName || '';
+    return profile?.name || '';
   });
   const [contactPhone, setContactPhone] = useState(() => {
-    // Always prefer current profile phone over stale scanner state
     const profile = getUserProfile();
-    return profile?.phone || initialSavedState.contactPhone || '';
+    return profile?.phone || '';
   });
 
  // My Donations — only donations from this user's phone
@@ -421,17 +454,40 @@ export default function FoodScanner() {
  return onDonationsChange(() => setMyDonations(getMyDonations()));
  }, []);
 
- // Persist scanner state whenever it changes (so navigating away and back restores it)
+ // Generate food image when analysis result appears
  useEffect(() => {
- saveScannerState({ description, result, contactName, contactPhone });
- }, [description, result, contactName, contactPhone]);
+   if (result && description.trim()) {
+     let cancelled = false;
+     const generateImage = async () => {
+       setImageLoading(true);
+       try {
+         const { imageUrl } = await generateFoodImage(description.trim());
+         if (!cancelled) setGeneratedImageUrl(imageUrl);
+       } catch (err) {
+         console.warn('[SERVO Image] Generation failed:', err.message);
+       } finally {
+         if (!cancelled) setImageLoading(false);
+       }
+     };
+     generateImage();
+     return () => { cancelled = true; };
+   }
+ }, [result]);
 
- /* Validate input — reject short/garbage text */
+ // Cleanup blob URLs on unmount
+ useEffect(() => {
+   return () => {
+     if (generatedImageUrl && generatedImageUrl.startsWith('blob:')) {
+       URL.revokeObjectURL(generatedImageUrl);
+     }
+   };
+ }, [generatedImageUrl]);
+
+ /* Validate input — just check it's not empty garbage */
  const isValidFoodInput = (text) => {
- if (!text || text.trim().length < 5) return false;
- const hasFoodWord = /(food|meal|rice|curry|bread|vegetable|fruit|dal|roti|samosa|pizza|pasta|chicken|fish|egg|milk|salad|soup|snack|bakery|packaged|dairy|cooked|raw|lunch|dinner|breakfast|serving|portion|kg|plate|box|item|paneer|biryani|naan|chapati|dosa|idli|vada|samosa|chole|rajma|pulao|paratha|tikka|tandoori|kebab|sandwich|burger|noodles|rice|chapati|dal|raita|pickle|chutney|sweets|laddu|barfi|jalebi|halwa|kheer|gulab|rasgulla|petha|milk|curd|cheese|butter|cream|yogurt)/i.test(text);
- const hasNumber = /\d+/.test(text);
- return hasFoodWord || hasNumber;
+ if (!text || text.trim().length < 3) return false;
+ // Let the AI decide if it's food — don't use a hardcoded list
+ return true;
  };
 
  /* Analyze */
@@ -469,8 +525,28 @@ export default function FoodScanner() {
  setDescription('');
  setContactName('');
  setContactPhone('');
- clearScannerState();
+ if (generatedImageUrl?.startsWith('blob:')) URL.revokeObjectURL(generatedImageUrl);
+ setGeneratedImageUrl(null);
+ setImageLoading(false);
+ setDonorImageUrl(null);
+ if (fileInputRef.current) fileInputRef.current.value = '';
  };
+
+ /* Donor image upload */
+ function handleDonorImageUpload(e) {
+   const file = e.target.files?.[0];
+   if (!file) return;
+   if (!file.type.startsWith('image/')) { toast.error('Please select an image file'); return; }
+   if (file.size > 5 * 1024 * 1024) { toast.error('Image must be under 5MB'); return; }
+   const reader = new FileReader();
+   reader.onload = (event) => setDonorImageUrl(event.target.result);
+   reader.readAsDataURL(file);
+ }
+
+ function handleRemoveDonorImage() {
+   setDonorImageUrl(null);
+   if (fileInputRef.current) fileInputRef.current.value = '';
+ }
 
  /* Post donation to store */
  const handlePostDonation = async () => {
@@ -480,20 +556,26 @@ export default function FoodScanner() {
  const snapshotDesc = description.trim();
  const snapshotName = contactName.trim();
  const snapshotPhone = contactPhone.trim();
+ const snapshotImageUrl = donorImageUrl || generatedImageUrl || null;
  // Clear the panel IMMEDIATELY so it disappears on click
  setDescription('');
  setResult(null);
  setContactName('');
  setContactPhone('');
- clearScannerState();
+ if (generatedImageUrl?.startsWith('blob:')) URL.revokeObjectURL(generatedImageUrl);
+ setGeneratedImageUrl(null);
+ setImageLoading(false);
+ setDonorImageUrl(null);
+ if (fileInputRef.current) fileInputRef.current.value = '';
  setPosting(true);
  try {
  const profile = getUserProfile();
+ const donationKg = snapshotResult.estimatedWeightKg || Math.round((snapshotResult.estimatedMeals || 10) * 0.4);
  await createDonation({
  foodType: snapshotResult.foodType || snapshotDesc.slice(0, 60),
  category: snapshotResult.category || 'cooked',
  portions: snapshotResult.estimatedMeals || 10,
- kg: snapshotResult.estimatedWeightKg || Math.round((snapshotResult.estimatedMeals || 10) * 0.4),
+ kg: donationKg,
  description: snapshotDesc,
  contactName: snapshotName || 'Food Donor',
  contactPhone: snapshotPhone,
@@ -504,7 +586,9 @@ export default function FoodScanner() {
  lng: profile?.lng ?? null,
  donorLat: profile?.lat ?? null,
  donorLng: profile?.lng ?? null,
+ imageUrl: snapshotImageUrl,
  });
+ await addPost(donationKg);
  toast.success('Donation posted! It\'s now visible on the map.');
  } catch (err) {
  console.error('Failed to post donation:', err);
@@ -574,15 +658,15 @@ export default function FoodScanner() {
  </motion.button>
  </div>
  </div>
- ) : (
- <textarea className="scanner-textarea" placeholder={'Describe the food (type, quantity, how it was stored...)\n\nExample: 50 portions of biryani cooked today, stored in containers at 15°C'} value={description} onChange={(e) => setDescription(e.target.value)} rows={7} />
- )}
+ ) : !result && !error ? (
+ <textarea className="scanner-textarea" placeholder={'Describe the food (type, quantity, how it was stored...)\nExample: 50 portions of biryani cooked today, stored in containers at 15°C'} value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+ ) : null}
  </motion.div>
  )}
  </AnimatePresence>
 
- {/* Analyze Button */}
- {!loading && hasInput && (
+ {/* Analyze Button — only show when input exists AND no results yet */}
+ {!loading && hasInput && !result && (
  <div className="analyze-btn-wrapper">
  <motion.button className="analyze-btn" onClick={handleAnalyze} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} transition={liquidMotion.button}>
  <ScanLine size={20} /> Analyze with AI
@@ -670,6 +754,52 @@ export default function FoodScanner() {
  <div className="ai-reason-text">"{result.aiSuggestion}"</div>
  </div>
  </motion.div>
+
+ {/* Food Image Preview — donor photo or AI image */}
+ {(imageLoading || generatedImageUrl || donorImageUrl) && (
+ <motion.div className="food-image-preview" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 150, damping: 20, delay: 0.7 }} style={{ position: 'relative' }}>
+ {imageLoading && !donorImageUrl ? (
+ <div className="food-image-skeleton" />
+ ) : (donorImageUrl || generatedImageUrl) ? (
+ <>
+ <motion.img
+ src={donorImageUrl || generatedImageUrl}
+ alt={donorImageUrl ? 'Your uploaded photo' : `AI-generated preview: ${description}`}
+ initial={{ opacity: 0, scale: 0.95 }}
+ animate={{ opacity: 1, scale: 1 }}
+ transition={{ duration: 0.5 }}
+ />
+ {/* Remove button */}
+ <button
+   onClick={() => { if (donorImageUrl) handleRemoveDonorImage(); else { if (generatedImageUrl?.startsWith('blob:')) URL.revokeObjectURL(generatedImageUrl); setGeneratedImageUrl(null); } }}
+   style={{ position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: '50%', background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}
+ >
+   <X size={14} />
+ </button>
+ <div className="food-image-preview-caption">
+ {donorImageUrl ? <><Camera size={12} /> Your photo</> : <><Image size={12} /> AI food preview</>}
+ </div>
+ </>
+ ) : null}
+ {/* Replace with own photo button */}
+ {!imageLoading && (
+ <button
+   onClick={() => fileInputRef.current?.click()}
+   style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', padding: '8px 0', marginTop: 8, borderRadius: 8, border: '1.5px dashed #e2e8f0', background: 'rgba(249,115,22,0.03)', color: '#F97316', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-display)' }}
+ >
+   <Camera size={14} /> {donorImageUrl ? 'Replace with another photo' : 'Replace with your photo'}
+ </button>
+ )}
+ <input
+   ref={fileInputRef}
+   type="file"
+   accept="image/*"
+   capture="environment"
+   onChange={handleDonorImageUpload}
+   style={{ display: 'none' }}
+ />
+ </motion.div>
+ )}
 
  {/* Safety Notes */}
  {result.safetyNotes && (

@@ -35,7 +35,7 @@ export default function ActivePickup() {
   useEffect(() => onDonationsChange((all) => setAllDonations(all)), []);
 
   useEffect(() => {
-    if (!pickup) navigate('/map', { replace: true });
+    if (!pickup) navigate('/', { replace: true });
   }, [pickup, navigate]);
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function ActivePickup() {
       window.dispatchEvent(new Event('servo-tab-change'));
       setTimeout(() => {
         setPickup(null);
-        navigate('/map', { replace: true });
+        navigate('/', { replace: true });
       }, 0);
     }
   }, [allDonations, pickup, navigate]);
@@ -112,13 +112,13 @@ export default function ActivePickup() {
     window.dispatchEvent(new Event('servo-tab-change'));
     setPickup(null);
     toast.success('Pickup complete! Impact stats updated.');
-    navigate('/map', { replace: true });
+    navigate('/', { replace: true });
   }
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: '#f8fafc', overflow: 'hidden' }}>
       {/* Map — full viewport, navbar height offset via paddingTop */}
-      <div style={{ position: 'absolute', top: 70, left: 0, right: 0, bottom: 0 }}>
+      <div style={{ position: 'absolute', top: 64, left: 0, right: 0, bottom: 0 }}>
         <Map
           ref={mapRef}
           initialViewState={{

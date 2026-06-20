@@ -29,7 +29,10 @@ async function callGemini(parts, maxOutputTokens = 1024, retries = 3) {
       headers: geminiHeaders(),
       body: JSON.stringify({
         contents: [{ parts }],
-        generationConfig: { maxOutputTokens },
+        generationConfig: {
+          maxOutputTokens,
+          temperature: 0.4,
+        },
       }),
     });
 
@@ -305,24 +308,29 @@ function generateAnalysis(parsed, description) {
 // Live-mode prompts (US context)
 // ────────────────────────────────────────────────────────────
 
-const FOOD_ANALYSIS_PROMPT = `You are an AI food waste analyst for SERVO, a food rescue platform operating in the United States. Analyze the following food donation and return ONLY a JSON response with these fields:
+const FOOD_ANALYSIS_PROMPT = `You are an AI food waste analyst for SERVO, a global food rescue platform. Analyze the following food donation description and return ONLY a valid JSON response with these fields:
 
 {
   "category": "cooked" | "raw" | "packaged" | "bakery" | "dairy",
   "freshnessScore": number (0-100),
-  "safetyNotes": string (reference FDA / USDA guidelines),
-  "estimatedMeals": number,
+  "safetyNotes": string (food safety guidance for this type of food),
+  "estimatedMeals": number (estimate reasonable portions),
   "co2Saved": number (kg, ~0.54 kg per meal),
   "dollarValue": number (USD, ~$4.50 per meal),
   "urgencyLevel": "critical" | "high" | "medium" | "low",
-  "expiryHours": number,
+  "expiryHours": number (typical shelf life for this food),
   "storageAdvice": string,
   "tags": string[],
   "aiSuggestion": string,
   "recipientMatch": string[]
 }
 
-Context: SERVO is a global food rescue platform. The food is being donated anywhere in the world. Reference applicable food safety guidelines for the donation's country. Consider local dietary preferences and food bank operations.
+Rules:
+- The description can be ANY food item, even a single word like "burger", "biryani", "rasgulla", "pizza", "salad", etc.
+- Use your knowledge of the food to make reasonable estimates for portions, weight, shelf life, and category.
+- If no quantity is specified, estimate a reasonable donation batch (e.g. 15-30 portions).
+- If no time constraint is mentioned, use typical shelf life for the food type.
+- Return valid JSON only. No extra text before or after the JSON.
 
 Food description:`;
 
@@ -386,10 +394,22 @@ export async function analyzeFoodWithAI(description, imageBase64 = null) {
     return analysis;
   }
 
-  // Helper: fall back to local analysis when live API fails
+  // Helper: fall back to local analysis when live API fails (only for valid food)
   function _fallbackToDemo() {
     const parsed = parseDescription(sanitized);
     return generateAnalysis(parsed, sanitized);
+  }
+
+  // Helper: check if text looks like it could describe food at all
+  function _looksLikeFood(text) {
+    const lower = text.toLowerCase();
+    // Very short or clearly not food
+    if (text.length < 4) return false;
+    // Random keyboard mashing pattern detection
+    if (/^[a-z]{1,3}$/i.test(text.trim())) return false;
+    // Check for consecutive repeated chars (e.g. "aaa", "ttt")
+    if (/(.)\1{2,}/.test(text.trim())) return false;
+    return true;
   }
 
   // ── LIVE MODE ──
@@ -422,16 +442,23 @@ export async function analyzeFoodWithAI(description, imageBase64 = null) {
 
   let textContent;
   try {
+    console.log('[SERVO] Calling Gemini:', GEMINI_MODEL, 'input:', sanitized.slice(0, 80));
     textContent = await callGemini(parts, 1024);
+    console.log('[SERVO] Gemini responded:', textContent.slice(0, 200));
   } catch (err) {
-    console.warn('[SERVO] Live API failed, falling back to local analysis:', err.message);
-    return _fallbackToDemo();
+    console.warn('[SERVO] Live API failed, using local analysis:', err.message);
+    // Use local analysis — it handles any food name reasonably
+    const parsed = parseDescription(sanitized);
+    const analysis = generateAnalysis(parsed, sanitized);
+    analysis.aiSuggestion = `[AI offline] ${analysis.aiSuggestion}`;
+    return analysis;
   }
 
   const jsonMatch = textContent.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
-    console.warn('[SERVO] AI response had no JSON, falling back to local analysis');
-    return _fallbackToDemo();
+    console.warn('[SERVO] AI response had no JSON. Raw response:', textContent.slice(0, 300));
+    const parsed = parseDescription(sanitized);
+    return generateAnalysis(parsed, sanitized);
   }
 
   try {
@@ -441,9 +468,10 @@ export async function analyzeFoodWithAI(description, imageBase64 = null) {
       analysis.visionAnalysis = analysis.visionAnalysis || "Vision analysis performed by Gemini Vision API. Image processed successfully.";
     }
     return analysis;
-  } catch {
-    console.warn('[SERVO] Failed to parse AI JSON, falling back to local analysis');
-    return _fallbackToDemo();
+  } catch (e) {
+    console.warn('[SERVO] Failed to parse AI JSON:', e.message);
+    const parsed = parseDescription(sanitized);
+    return generateAnalysis(parsed, sanitized);
   }
 }
 

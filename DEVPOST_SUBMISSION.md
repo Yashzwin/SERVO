@@ -7,7 +7,7 @@
 ## 1. Elevator Pitch
 
 **Pitch:**
-"SERVO is an AI-powered, real-time Food Rescue Radar that intercepts surplus food from local businesses and matches it with shelters and community kitchens before it hits the landfill. Using computer vision and Gemini large language models, SERVO instantly scans food item freshness, predicts shelf-life, and optimizes volunteer-driven rescue routes to solve hunger and reduce food waste emissions in real-time."
+"SERVO is an AI-powered, real-time Food Rescue Radar that intercepts surplus food from local businesses and matches it with shelters and community kitchens before it hits the landfill. Using Google Gemini multimodal AI for vision analysis and natural language understanding, SERVO instantly scans food item freshness, predicts shelf-life, and optimizes volunteer-driven rescue routes to solve hunger and reduce food waste emissions in real-time."
 
 ---
 
@@ -26,7 +26,7 @@ SERVO solves this mismatch with a premium, responsive web platform designed to s
 ### Technical Stack
 *   **Frontend:** React (Vite), Framer Motion (premium micro-animations), Lucide Icons, Vanilla CSS.
 *   **Mapping:** MapLibre GL / React Map GL.
-*   **AI Engine:** Google Gemini API (`gemini-2.5-flash-lite` for ultra-low latency inference) running advanced structured prompting.
+*   **AI Engine:** Google Gemini multimodal API (`gemini-2.5-flash-lite` for vision analysis + structured prompting) — handles both image understanding and natural language food analysis in a single unified pipeline.
 *   **State & Database:** Client-side mock data store with Firebase-compatible architecture.
 
 ---
@@ -35,9 +35,9 @@ SERVO solves this mismatch with a premium, responsive web platform designed to s
 
 SERVO’s intelligence layer operates on a modular pipeline designed to be accurate, low-latency, and context-aware:
 
-1.  **AI Vision & Parsing Layer (Gemini-Powered):**
+1.  **AI Vision & Parsing Layer (Gemini Multimodal):**
     *   **Input:** Multi-modal inputs (surplus images, voice notes, or text descriptions).
-    *   **Processing:** The Gemini API analyzes the input using custom system instructions. It extracts structural JSON detailing the food type, quantity (estimated kg), shelf-life indicators, potential allergens, and storage requirements (e.g., refrigerated vs. dry).
+    *   **Processing:** A single Google Gemini multimodal call handles both vision analysis (identifying food items from photos) and natural language understanding (parsing text descriptions). The API extracts structured JSON detailing the food type, quantity (estimated kg), shelf-life indicators, potential allergens, and storage requirements (e.g., refrigerated vs. dry).
 2.  **Perishable Urgency Scorer:**
     *   Estimates the "Rescue Window" using decay modeling. Perishability indices are matched against local climate data (retrieved in demo mode) to dynamically score the urgency scale (Critical: <3 hours, Expiring: 3-12 hours, Fresh: >12 hours).
 3.  **Semantic Matcher and Allocation Engine:**

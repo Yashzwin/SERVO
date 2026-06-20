@@ -151,17 +151,20 @@
 
 /* ── Navbar variant — fixed gray frosted glass ── */
 .liquid-glass--navbar {
-  backdrop-filter: blur(30px) saturate(1.6) brightness(1.02);
-  -webkit-backdrop-filter: blur(30px) saturate(1.6) brightness(1.02);
-  /* Black tint at 12% = visible gray frosted glass, stays constant */
-  --lg-tint-r: 0;
-  --lg-tint-g: 0;
-  --lg-tint-b: 0;
-  --lg-tint-a: 0.12;
+  backdrop-filter: blur(40px) saturate(2) brightness(1.05);
+  -webkit-backdrop-filter: blur(40px) saturate(2) brightness(1.05);
+  /* Black tint at 15% = visible gray frosted glass, stays constant */
+  --lg-tint-r: 255;
+  --lg-tint-g: 255;
+  --lg-tint-b: 255;
+  --lg-tint-a: 0.18;
   /* No texture overlay */
   background-image: none;
-  /* No edge lines — clean glass bar */
-  box-shadow: none;
+  /* Clean glass bar with subtle shadow */
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.8);
+  /* Allow nav links to overflow */
+  overflow: visible;
+  border-bottom: 1px solid rgba(255,255,255,0.3);
 }
 
 /* ── Pill glass optics — convex lens suction ── */

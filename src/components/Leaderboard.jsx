@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Trophy, ArrowRight, Award, Scale as ScaleIcon, Users } from 'lucide-react';
+import { Trophy, ArrowRight, Award, Scale as ScaleIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { leaderboard as defaultLeaderboard } from '../data/impactStats';
 import TextReveal from './TextReveal';
@@ -75,26 +75,40 @@ export default function Leaderboard() {
   // Only show "You" in leaderboard if logged in
   const loggedIn = isProfileComplete();
 
-  // Build dynamic leaderboard with "You" inserted at correct position (only if logged in)
-  const leaderboardWithYou = defaultLeaderboard
+  // Build merged leaderboard: real Firestore users + mock data + You
+  const mockEntries = defaultLeaderboard
     .filter(e => !e.isYou)
     .map(e => ({ ...e }));
 
+  // Merge: real Firestore users take priority (deduplicate by name)
+  const realNames = new Set(realUsers.map(u => u.name));
+  const merged = [
+    ...realUsers.map(u => ({ ...u })),
+    ...mockEntries.filter(m => !realNames.has(m.name)),
+  ];
+
   if (loggedIn) {
-    const youEntry = {
-      rank: 0,
-      name: profile?.name || 'You',
-      city: profile?.city || 'Your City',
-      rescues: userStats.rescues,
-      kg: userStats.kg,
-      badge: userStats.rescues >= 500 ? 'Legend' : userStats.rescues >= 200 ? 'Hero' : userStats.rescues >= 100 ? 'Star' : userStats.rescues >= 50 ? 'Active' : 'Starter',
-      isYou: true,
-    };
-    // Insert "You" at correct position based on rescues
-    leaderboardWithYou.push(youEntry);
+    const alreadyInReal = merged.find(e => e.isYou);
+    if (alreadyInReal) {
+      // Update the real Firestore entry with latest local stats (immediately after posting)
+      alreadyInReal.rescues = userStats.rescues;
+      alreadyInReal.kg = userStats.kg;
+      alreadyInReal.city = profile?.city || alreadyInReal.city;
+      alreadyInReal.badge = userStats.rescues >= 500 ? 'Legend' : userStats.rescues >= 200 ? 'Hero' : userStats.rescues >= 100 ? 'Star' : userStats.rescues >= 50 ? 'Active' : 'Starter';
+    } else {
+      merged.push({
+        rank: 0,
+        name: profile?.name || 'You',
+        city: profile?.city || 'Your City',
+        rescues: userStats.rescues,
+        kg: userStats.kg,
+        badge: userStats.rescues >= 500 ? 'Legend' : userStats.rescues >= 200 ? 'Hero' : userStats.rescues >= 100 ? 'Star' : userStats.rescues >= 50 ? 'Active' : 'Starter',
+        isYou: true,
+      });
+    }
   }
-  leaderboardWithYou.sort((a, b) => b.rescues - a.rescues);
-  const rankedLeaderboard = leaderboardWithYou.map((entry, i) => ({
+  merged.sort((a, b) => (b.kg + b.rescues * 50) - (a.kg + a.rescues * 50));
+  const rankedLeaderboard = merged.slice(0, 15).map((entry, i) => ({
     ...entry,
     rank: i + 1,
   }));
@@ -202,134 +216,6 @@ export default function Leaderboard() {
             @media (max-width: 600px) { .your-stats-grid { grid-template-columns: 1fr !important; } }
           `}</style>
         </motion.div>)}
-
-        {/* Community Rankings — real users from Firestore */}
-        {realUsers.length > 0 && (
-          <div style={{ marginBottom: 40 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-              <Users size={18} color="#F97316" />
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: 0, fontFamily: 'var(--font-display)' }}>
-                Community Rankings
-              </h3>
-            </div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ type: 'spring', stiffness: 90, damping: 15, delay: 0.1 }}
-              className="liquid-glass"
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: 16,
-                overflow: 'hidden',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.04), 0 1px 3px rgba(0,0,0,0.04)',
-              }}
-            >
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: '60px 1fr 100px 120px',
-                padding: '14px 24px',
-                background: '#f8fafc',
-                borderBottom: '1px solid #e2e8f0',
-                fontSize: 11,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                color: '#94a3b8',
-                fontFamily: 'var(--font-display)',
-              }}
-              className="lb-header"
-              >
-                <div>Rank</div>
-                <div>Rescuer</div>
-                <div>Rescues</div>
-                <div>Saved</div>
-              </div>
-
-              {realUsers.map((entry, i) => (
-                <motion.div
-                  key={entry.id || i}
-                  initial={{ opacity: 0, x: -16 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: liquidMotion.card.stiffness,
-                    damping: liquidMotion.card.damping,
-                    mass: liquidMotion.card.mass,
-                    delay: i * 0.06,
-                  }}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '60px 1fr 100px 120px',
-                    padding: '13px 24px',
-                    borderBottom: i < realUsers.length - 1 ? '1px solid #f1f5f9' : 'none',
-                    background: entry.isYou
-                      ? 'rgba(249, 115, 22, 0.04)'
-                      : i % 2 === 0
-                        ? '#ffffff'
-                        : '#f8fafc',
-                    borderLeft: entry.isYou ? '3px solid #F97316' : '3px solid transparent',
-                    alignItems: 'center',
-                    fontSize: 14,
-                    fontFamily: 'var(--font-display)',
-                    transition: 'background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease',
-                    ...(entry.isYou && { animation: 'pulse-glow-orange 3s ease-in-out infinite' }),
-                  }}
-                  className="lb-row"
-                >
-                  <div style={{
-                    fontWeight: 700,
-                    color: i < 3 ? '#F97316' : '#94a3b8',
-                    fontSize: i < 3 ? 16 : 14,
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}>
-                    {i < 3 ? (
-                      <RankMedal rank={i + 1} />
-                    ) : (
-                      `#${i + 1}`
-                    )}
-                  </div>
-                  <div style={{
-                    fontWeight: entry.isYou ? 700 : 600,
-                    color: '#0f172a',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                  }}>
-                    {entry.name}
-                    {entry.isYou && (
-                      <motion.span
-                        initial={{ scale: 0 }}
-                        whileInView={{ scale: 1 }}
-                        viewport={{ once: true }}
-                        transition={{ type: 'spring', stiffness: 400, damping: 15, delay: 0.5 }}
-                        style={{
-                          fontSize: 10,
-                          background: '#F97316',
-                          color: '#fff',
-                          padding: '2px 8px',
-                          borderRadius: 8,
-                          fontWeight: 700,
-                          letterSpacing: '0.05em',
-                        }}
-                      >
-                        YOU
-                      </motion.span>
-                    )}
-                  </div>
-                  <div style={{ color: '#0f172a', fontWeight: 600 }}>{entry.rescues}</div>
-                  <div style={{ color: '#0f172a', fontWeight: 600 }}>
-                    {entry.kg?.toLocaleString()} kg
-                  </div>
-                </motion.div>
-              ))}
-            </motion.div>
-          </div>
-        )}
 
         {/* Table */}
         <motion.div

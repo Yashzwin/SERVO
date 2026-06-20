@@ -1,10 +1,7 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion';
-import { Utensils, Heart, Truck, Hand } from 'lucide-react';
-import TextReveal from './TextReveal';
-import ScrollVideoSection from './ScrollVideoSection';
-import useParticleBurst from '../hooks/useParticleBurst';
+import { motion } from 'framer-motion';
+import { Utensils, Heart, Truck } from 'lucide-react';
 import liquidMotion from '../utils/liquidMotion';
 import GlassCard from './GlassCard';
 import { isProfileComplete } from '../utils/userProfile';
@@ -52,114 +49,61 @@ function RoleButton({ icon: Icon, label, color, onClick }) {
 }
 
 /* ═══════════════════════════════════════════
-   Hero Section — Parallax + Glass + Elastic
+   Hero Section — fills viewport exactly
    ═══════════════════════════════════════════ */
 export default function HeroSection() {
   const navigate = useNavigate();
   const sectionRef = useRef(null);
-  const prefersReducedMotion = useReducedMotion();
-  const { burst } = useParticleBurst();
-
-  // Parallax: scroll-driven transforms for depth layers
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start start', 'end start'],
-  });
-
-  const parallaxMult = prefersReducedMotion ? 0 : 1;
-  const imageY = useTransform(scrollYProgress, [0, 1], [0, 120 * parallaxMult]);
-  const textY = useTransform(scrollYProgress, [0, 1], [0, 60 * parallaxMult]);
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.35], [1, 0]);
-  const contentScale = useTransform(scrollYProgress, [0, 0.5], [1, 0.97]);
 
   return (
     <>
       <section
         ref={sectionRef}
         id="home"
+        className="hero-section"
         style={{
           display: 'flex',
           flexDirection: 'column',
           position: 'relative',
           overflow: 'clip',
-          paddingTop: 64,
-          paddingBottom: 40,
+          marginTop: 64,
+          paddingTop: 20,
+          paddingBottom: 0,
         }}
       >
-        {/* Layer 1: Main text content */}
-        <motion.div
+        <div
           className="container"
           style={{
-            y: textY,
-            opacity: contentOpacity,
-            scale: contentScale,
-            flex: 1, display: 'flex', alignItems: 'center',
-            position: 'relative', zIndex: 2,
+            position: 'relative',
+            zIndex: 2,
           }}
         >
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr',
-              gap: 32,
-              width: '100%',
-              alignItems: 'center',
-            }}
-            className="hero-grid"
-          >
-            {/* Left: Text */}
-            <div style={{ maxWidth: 580 }}>
-              <TextReveal
-                text="Rescue Food,"
-                as="h1"
-                delay={0.3}
-                stagger={0.06}
-                style={{
-                  fontSize: 'clamp(2.4rem, 5vw, 3.5rem)',
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  color: '#0f172a',
-                  marginBottom: 2,
-                  letterSpacing: '-0.02em',
-                  fontFamily: 'var(--font-display)',
-                }}
-              />
-
-              <motion.div
-                initial={{ opacity: 0, y: 20, rotateX: -40 }}
-                animate={{ opacity: 1, y: 0, rotateX: 0 }}
-                transition={{ duration: 0.6, delay: 0.65, ease: [0.25, 0.1, 0.25, 1] }}
-                style={{ overflow: 'hidden', perspective: 600, marginBottom: 20 }}
+          <div className="hero-grid">
+            {/* Left: Text + Buttons */}
+            <div className="hero-text-col">
+              <motion.h1
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+                className="hero-title-main"
               >
-                <h1 style={{
-                  fontSize: 'clamp(2.4rem, 5vw, 3.5rem)',
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  letterSpacing: '-0.02em',
-                  fontFamily: 'var(--font-display)',
-                  margin: 0,
-                  background: 'linear-gradient(135deg, #F97316 0%, #FB923C 40%, #f59e0b 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  backgroundClip: 'text',
-                }}>
-                  Feed Communities
-                </h1>
-              </motion.div>
+                Rescue Food,
+              </motion.h1>
+
+              <motion.h1
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
+                className="hero-title-sub"
+              >
+                Feed Communities
+              </motion.h1>
 
               <motion.p
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.85, ease: [0.25, 0.1, 0.25, 1] }}
-                style={{
-                  fontSize: 'clamp(0.9rem, 1.3vw, 1.05rem)',
-                  color: '#64748b',
-                  lineHeight: 1.6,
-                  marginBottom: 24,
-                  maxWidth: 480,
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 400,
-                }}
+                transition={{ duration: 0.5, delay: 0.5 }}
+                className="hero-desc"
               >
                 AI-powered food rescue connecting surplus with communities that need it most.
               </motion.p>
@@ -167,11 +111,9 @@ export default function HeroSection() {
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 1.0 }}
-                style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}
-                className="hero-role-grid"
+                transition={{ duration: 0.5, delay: 0.65 }}
+                className="hero-buttons"
               >
-                {/* Share Food */}
                 <RoleButton
                   icon={Heart}
                   label="Share Food"
@@ -181,7 +123,6 @@ export default function HeroSection() {
                     else openOnboarding('/scanner');
                   }}
                 />
-                {/* Get Food */}
                 <RoleButton
                   icon={Utensils}
                   label="Get Food"
@@ -191,7 +132,6 @@ export default function HeroSection() {
                     else openOnboarding('/map');
                   }}
                 />
-                {/* Deliver */}
                 <RoleButton
                   icon={Truck}
                   label="Deliver"
@@ -204,16 +144,16 @@ export default function HeroSection() {
               </motion.div>
             </div>
 
-            {/* Hero Image — Liquid Glass Card */}
-            <motion.div className="hero-radar-wrapper" style={{ y: imageY, display: 'flex', justifyContent: 'center' }}>
+            {/* Hero Image */}
+            <div className="hero-radar-wrapper">
               <GlassCard
                 highlight={true}
                 hoverable={true}
                 data-cursor="card"
+                className="hero-image-card"
                 style={{
                   width: '100%',
-                  maxWidth: 520,
-                  height: 400,
+                  height: 420,
                   borderRadius: 24,
                   overflow: 'hidden',
                   padding: 0,
@@ -239,19 +179,125 @@ export default function HeroSection() {
                   borderRadius: 'inherit',
                 }} />
               </GlassCard>
-            </motion.div>
+            </div>
           </div>
-        </motion.div>
+        </div>
 
         <style>{`
-          @media (min-width: 901px) {
-            .hero-grid { grid-template-columns: 1.1fr 1fr !important; }
+          .hero-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 1fr;
+            gap: 24px;
+            width: 100%;
+            align-items: start;
           }
+          .hero-text-col {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+          }
+          .hero-text-col {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+          }
+          .hero-title-main {
+            font-size: clamp(4rem, 8vw, 7rem);
+            font-weight: 700;
+            line-height: 1.05;
+            color: #0f172a;
+            margin: 0;
+            letter-spacing: -0.02em;
+            font-family: var(--font-display);
+          }
+          .hero-title-sub {
+            font-size: clamp(2.8rem, 5.5vw, 4.2rem);
+            font-weight: 700;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+            font-family: var(--font-display);
+            margin: 0;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #F97316 0%, #FB923C 40%, #f59e0b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+          }
+          .hero-desc {
+            font-size: clamp(1rem, 1.6vw, 1.3rem);
+            color: #64748b;
+            line-height: 1.5;
+            margin: 0 0 12px 0;
+            max-width: 500px;
+            font-family: var(--font-display);
+            font-weight: 400;
+          }
+          .hero-buttons {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+          }
+          .hero-radar-wrapper {
+            display: flex;
+            justify-content: center;
+          }
+          .hero-image-card {
+            height: 400px !important;
+          }
+
+          /* Big screens — scale everything up */
+          @media (min-width: 1400px) {
+            .hero-title-main {
+              font-size: 5.5rem;
+            }
+            .hero-title-sub {
+              font-size: 3.4rem;
+            }
+            .hero-desc {
+              font-size: 1.2rem;
+            }
+            .hero-image-card {
+              height: 420px !important;
+            }
+          }
+          @media (min-width: 1800px) {
+            .hero-title-main {
+              font-size: 6.5rem;
+            }
+            .hero-title-sub {
+              font-size: 4rem;
+            }
+            .hero-image-card {
+              height: 480px !important;
+            }
+          }
+
+          /* Mobile */
           @media (max-width: 900px) {
-            .hero-grid { grid-template-columns: 1fr !important; text-align: center; }
+            .hero-section {
+              height: auto !important;
+              min-height: 100vh;
+              margin-top: 64px;
+            }
+            .hero-grid {
+              grid-template-columns: 1fr !important;
+              text-align: center;
+              gap: 16px;
+            }
             .hero-radar-wrapper { justify-content: center !important; }
-            .hero-grid > div:first-child { display: flex; flex-direction: column; align-items: center; }
-            .hero-role-grid { justify-content: center !important; }
+            .hero-text-col { align-items: center; }
+            .hero-buttons { justify-content: center !important; }
+            .hero-title-main {
+              font-size: clamp(2.2rem, 8vw, 3rem) !important;
+            }
+            .hero-title-sub {
+              font-size: clamp(1.6rem, 6vw, 2.2rem) !important;
+            }
+            .hero-image-card {
+              height: 50vw !important;
+              max-height: 350px !important;
+            }
           }
         `}</style>
       </section>

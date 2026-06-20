@@ -38,7 +38,7 @@ export default function ActiveDelivery() {
   useEffect(() => onDonationsChange((all) => setAllDonations(all)), []);
 
   useEffect(() => {
-    if (!delivery) navigate('/volunteer', { replace: true });
+    if (!delivery) navigate('/', { replace: true });
   }, [delivery, navigate]);
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function ActiveDelivery() {
       window.dispatchEvent(new Event('servo-tab-change'));
       setTimeout(() => {
         setDelivery(null);
-        navigate('/volunteer', { replace: true });
+        navigate('/', { replace: true });
       }, 0);
     }
   }, [allDonations, delivery, navigate]);
@@ -102,13 +102,13 @@ export default function ActiveDelivery() {
     window.dispatchEvent(new Event('servo-tab-change'));
     setDelivery(null);
     toast.success('Delivery complete! Impact stats updated.');
-    navigate('/volunteer', { replace: true });
+    navigate('/', { replace: true });
   }
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: '#f8fafc', overflow: 'hidden' }}>
       {/* Map — full viewport below navbar */}
-      <div style={{ position: 'absolute', top: 70, left: 0, right: 0, bottom: 0 }}>
+      <div style={{ position: 'absolute', top: 64, left: 0, right: 0, bottom: 0 }}>
         <Map
           ref={mapRef}
           initialViewState={{

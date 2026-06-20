@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, ChevronRight, Settings } from 'lucide-react';
+import { Menu, X, ChevronRight, Settings, Sparkles } from 'lucide-react';
 import liquidMotion from '../utils/liquidMotion';
 import { getUserData } from '../utils/storage';
 
@@ -10,9 +10,9 @@ const navLinks = [
   { label: 'Scanner', path: '/scanner' },
   { label: 'Map', path: '/map' },
   { label: 'Volunteer', path: '/volunteer' },
-  { label: 'Impact', path: '/impact' },
   { label: 'Community', path: '/community' },
   { label: 'Leaderboard', path: '/leaderboard' },
+  { label: 'Impact', path: '/impact' },
 ];
 
 /**
@@ -317,7 +317,7 @@ function DraggablePill({ activeIndex, onNavigate, links }) {
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 2,
+        gap: 0,
         flex: 1,
         justifyContent: 'center',
         position: 'relative',
@@ -339,8 +339,8 @@ function DraggablePill({ activeIndex, onNavigate, links }) {
           onMouseDown={(e) => e.preventDefault()}
           onFocus={(e) => e.target.blur()}
           style={{
-            padding: '7px 14px',
-            fontSize: '0.875rem',
+            padding: '6px 10px',
+            fontSize: '0.88rem',
             fontWeight: i === activeIndex ? 600 : 500,
             color: i === activeIndex ? '#0f172a' : '#64748b',
             textDecoration: 'none',
@@ -449,7 +449,7 @@ function DraggablePill({ activeIndex, onNavigate, links }) {
   );
 }
 
-export default function Navbar() {
+export default function Navbar({ onOpenChat }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -534,7 +534,7 @@ export default function Navbar() {
           style={{
             maxWidth: 1200,
             margin: '0 auto',
-            padding: '0 24px',
+            padding: '0 16px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -558,7 +558,7 @@ export default function Navbar() {
               whileHover={{ scale: 1.03 }}
               transition={{ type: 'spring', stiffness: 300, damping: 15 }}
               style={{
-                height: 34,
+                height: 30,
                 width: 'auto',
                 objectFit: 'contain',
               }}
@@ -567,7 +567,7 @@ export default function Navbar() {
               whileHover={{ scale: 1.03 }}
               transition={{ type: 'spring', stiffness: 300, damping: 15 }}
               style={{
-                fontSize: '1.4rem',
+                fontSize: '1.15rem',
                 fontWeight: 700,
                 color: '#0f172a',
                 letterSpacing: '-0.03em',
@@ -581,41 +581,8 @@ export default function Navbar() {
           {/* Desktop Nav — DraggablePill wraps tabs */}
           <DraggablePill activeIndex={activeIndex} onNavigate={handleNavNavigate} links={navLinksForRender} />
 
-          {/* CTA + Hamburger */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-            {/* Live indicator */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 10px',
-                borderRadius: 20,
-                background: 'rgba(34, 197, 94, 0.08)',
-                border: '1px solid rgba(34, 197, 94, 0.15)',
-              }}
-              className="live-indicator-desktop"
-            >
-              <div style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: '#22c55e',
-                animation: 'live-dot-pulse 2s ease-in-out infinite',
-              }} />
-              <span
-                style={{
-                  fontSize: '0.65rem',
-                  fontWeight: 700,
-                  color: '#22c55e',
-                  letterSpacing: '0.1em',
-                  fontFamily: 'var(--font-display)',
-                }}
-              >
-                LIVE
-              </span>
-            </div>
-
+          {/* Settings + AI Assistant + Hamburger */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             {/* Settings - Desktop */}
             <Link
               to="/settings"
@@ -643,45 +610,34 @@ export default function Navbar() {
               <Settings size={18} />
             </Link>
 
-            {/* CTA Button - Desktop */}
-            <Link
-              to="/scanner"
-              onClick={() => handleNavClick('/scanner')}
-              className="nav-cta-desktop"
+            {/* AI Assistant - Desktop */}
+            <button
+              onClick={onOpenChat}
+              className="nav-settings-desktop"
               style={{
-                padding: '9px 22px',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                borderRadius: 12,
-                textDecoration: 'none',
-                display: 'inline-flex',
+                padding: 8,
+                borderRadius: 10,
+                display: 'flex',
                 alignItems: 'center',
-                gap: 6,
-                whiteSpace: 'nowrap',
-                background: 'linear-gradient(135deg, #F97316, #EA580C)',
-                color: '#ffffff',
-                fontFamily: 'var(--font-display)',
-                boxShadow: '0 2px 12px rgba(249, 115, 22, 0.2)',
-                transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                justifyContent: 'center',
+                color: '#94a3b8',
+                border: 'none',
+                background: 'transparent',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
               }}
+              title="AI Assistant"
               onMouseEnter={(e) => {
-                e.currentTarget.style.boxShadow = '0 6px 24px rgba(249, 115, 22, 0.3)';
-                e.currentTarget.style.transform = 'translateY(-2px) scale(1.02)';
+                e.currentTarget.style.background = 'rgba(0,0,0,0.04)';
+                e.currentTarget.style.color = '#F97316';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.boxShadow = '0 2px 12px rgba(249, 115, 22, 0.2)';
-                e.currentTarget.style.transform = '';
-              }}
-              onMouseDown={(e) => {
-                e.currentTarget.style.transform = 'scale(0.96) scaleX(1.04)';
-              }}
-              onMouseUp={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px) scale(1.02)';
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.color = '#94a3b8';
               }}
             >
-              Post Food
-              <ChevronRight size={14} />
-            </Link>
+              <Sparkles size={18} />
+            </button>
 
             {/* Hamburger - Mobile */}
             <button
@@ -715,11 +671,10 @@ export default function Navbar() {
         </div>
 
         <style>{`
+          .nav-links-desktop::-webkit-scrollbar { display: none; }
           @media (max-width: 900px) {
             .nav-links-desktop { display: none !important; }
-            .nav-cta-desktop { display: none !important; }
             .nav-settings-desktop { display: none !important; }
-            .live-indicator-desktop { display: none !important; }
             .hamburger-btn { display: flex !important; }
           }
         `}</style>
@@ -825,6 +780,27 @@ export default function Navbar() {
                 gap: 12,
               }}
             >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e' }} />
+                <span
+                  style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: '#64748b',
+                    letterSpacing: '0.05em',
+                    fontFamily: 'var(--font-display)',
+                  }}
+                >
+                  Real-time rescues happening now
+                </span>
+              </div>
               <Link
                 to="/settings"
                 onClick={() => handleNavClick('/settings')}
@@ -856,58 +832,36 @@ export default function Navbar() {
               >
                 <Settings size={16} /> Settings
               </Link>
-              <div
+              <button
+                onClick={() => { setMobileMenuOpen(false); onOpenChat(); }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 8,
-                }}
-              >
-                <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e' }} />
-                <span
-                  style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    color: '#64748b',
-                    letterSpacing: '0.05em',
-                    fontFamily: 'var(--font-display)',
-                  }}
-                >
-                  Real-time rescues happening now
-                </span>
-              </div>
-
-              <Link
-                to="/scanner"
-                onClick={() => handleNavClick('/scanner')}
-                style={{
-                  padding: '14px 24px',
-                  fontSize: '0.95rem',
-                  fontWeight: 600,
-                  borderRadius: 12,
+                  padding: '12px 16px',
+                  fontSize: '0.9rem',
+                  fontWeight: 500,
+                  color: '#F97316',
                   textDecoration: 'none',
-                  textAlign: 'center',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  background: 'linear-gradient(135deg, #F97316, #EA580C)',
-                  color: '#ffffff',
+                  borderRadius: 12,
+                  backdropFilter: 'blur(14px) saturate(1.4)',
+                  WebkitBackdropFilter: 'blur(14px) saturate(1.4)',
+                  background: 'rgba(249,115,22,0.06)',
+                  border: '1px solid rgba(249,115,22,0.15)',
                   fontFamily: 'var(--font-display)',
-                  boxShadow: '0 4px 16px rgba(249, 115, 22, 0.25)',
                   transition: 'all 0.2s ease',
+                  cursor: 'pointer',
                 }}
-                onMouseDown={(e) => {
-                  e.currentTarget.style.transform = 'scale(0.96) scaleX(1.04)';
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'rgba(249,115,22,0.1)';
                 }}
-                onMouseUp={(e) => {
-                  e.currentTarget.style.transform = '';
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'rgba(249,115,22,0.06)';
                 }}
               >
-                Post Food Now
-                <ChevronRight size={18} />
-              </Link>
+                <Sparkles size={16} /> AI Assistant
+              </button>
             </div>
           </motion.div>
         )}

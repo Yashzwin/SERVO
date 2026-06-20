@@ -11,13 +11,6 @@ import NameModal from '../components/NameModal';
 import TextReveal from '../components/TextReveal';
 import toast from 'react-hot-toast';
 
-/* ── Role cards ── */
-const roles = [
- { icon: Truck, title: 'Food Pickup Driver', desc: 'Drive donated food from restaurants to shelters.', color: '#F97316', tags: ['Flexible', 'Your Vehicle'] },
- { icon: Utensils, title: 'Food Sorter', desc: 'Sort and pack rescued food at distribution centers.', color: '#3b82f6', tags: ['Group Friendly', 'Indoor'] },
- { icon: Package, title: 'Delivery Runner', desc: 'Deliver small packages to homebound individuals.', color: '#22c55e', tags: ['Walking/Biking', 'Local'] },
-];
-
 /* ── Helpers ── */
 function parseExpiryHours(expiresIn) {
  if (typeof expiresIn === 'number') return expiresIn;
@@ -66,6 +59,13 @@ function VolunteerPopup({ donation, onAccept }) {
  const isVolReq = donation.status === 'volunteer_requested';
  return (
  <div style={{ minWidth: 200 }}>
+ {donation.imageUrl && (
+ <div style={{ width: 'calc(100% + 24px)', marginLeft: -12, marginTop: -12, height: 100, borderRadius: '8px 8px 0 0', overflow: 'hidden', marginBottom: 8, background: '#f8fafc' }}>
+   <img src={donation.imageUrl} alt={donation.foodType}
+     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+     onError={(e) => { e.target.style.display = 'none'; }} />
+ </div>
+ )}
  <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)', marginBottom: 4 }}>
  {donation.contactName || donation.foodType || 'Food Donation'}
  {isVolReq && <span style={{ fontSize: 10, color: '#ef4444', fontWeight: 700, marginLeft: 6, background: 'rgba(239,68,68,0.1)', padding: '2px 6px', borderRadius: 8 }}>NEEDS VOLUNTEER</span>}
@@ -99,7 +99,6 @@ function VolunteerPopup({ donation, onAccept }) {
 export default function Volunteer() {
  const navigate = useNavigate();
  const [allDonations, setAllDonations] = useState(() => getDonations());
- const [selectedRole, setSelectedRole] = useState(null);
  const [showNameModal, setShowNameModal] = useState(false);
  const [pendingDonation, setPendingDonation] = useState(null);
 
@@ -125,19 +124,17 @@ export default function Volunteer() {
  return onDonationsChange((all) => setAllDonations(all));
  }, []);
 
- // Proximity filtering — show both volunteer_requested AND available pickups within 50km
+ // Only show donations where a recipient explicitly requested a volunteer
+ // Posted donations (status: 'available') do NOT appear here — only 'volunteer_requested'
  const volunteerRequests = filterByProximity(
  allDonations.filter((d) => d.status === 'volunteer_requested'),
  userLat, userLng, 50, 'donorLat', 'donorLng'
  );
- const availablePickups = filterByProximity(
- allDonations.filter((d) => d.status === 'available'),
- userLat, userLng, 50, 'donorLat', 'donorLng'
- );
- const deliveredCount = allDonations.filter((d) => d.status === 'delivered').length;
+ // After delivery (delivered) they auto-disappear since they no longer match 'volunteer_requested'
+ const deliveredCount = allDonations.filter((d) => d.status === 'delivered' && d.claimedBy === getUserProfile()?.name).length;
 
- // All pickups on the map: volunteer_requested + available
- const allPickupsOnMap = [...volunteerRequests, ...availablePickups].filter(d => (d.donorLat ?? d.lat) && (d.donorLng ?? d.lng));
+ // Only volunteer_requested items on the map
+ const allPickupsOnMap = volunteerRequests.filter(d => (d.donorLat ?? d.lat) && (d.donorLng ?? d.lng));
 
  // Map state for popups
  const [hoveredDonation, setHoveredDonation] = useState(null);
@@ -160,9 +157,11 @@ export default function Volunteer() {
  }
 
  function submitVolunteerAccept(name, donation) {
- // Accept via new store function
+ const profile = getUserProfile();
+ // Accept via new store function — pass volunteer phone for recipient visibility
  acceptVolunteerRequest(donation.id, {
  volunteerName: name,
+ volunteerPhone: profile?.phone || '',
  volunteerLat: userLat,
  volunteerLng: userLng,
  });
@@ -195,7 +194,7 @@ export default function Volunteer() {
  setUserData('active_delivery', delivery);
  setUserData('active_tab', { label: 'Active Delivery', path: '/active-delivery' });
  window.dispatchEvent(new Event('servo-tab-change'));
- toast.success(`Pickup accepted! Navigating to delivery page...`);
+ toast.success(`Order accepted! You're picking up ${donation.foodType || 'food'}.`);
  setPendingDonation(null);
  navigate('/active-delivery');
  }
@@ -211,10 +210,9 @@ export default function Volunteer() {
  </motion.p>
 
  {/* Quick Stats */}
- <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 48 }} className="vol-stats-grid">
+ <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 48 }} className="vol-stats-grid">
  {[
  { icon: Truck, value: volunteerRequests.length, label: 'Need Volunteers', color: '#F97316' },
- { icon: Package, value: availablePickups.length, label: 'Available Pickups', color: '#22c55e' },
  { icon: CheckCircle, value: deliveredCount, label: 'Delivered', color: '#3b82f6' },
  ].map((s, i) => {
  const Icon = s.icon;
@@ -229,32 +227,56 @@ export default function Volunteer() {
  })}
  </div>
 
- {/* Role Cards */}
- <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', textAlign: 'center', marginBottom: 20, fontFamily: 'var(--font-display)' }}>
- Volunteer Roles
+ {/* ── Volunteer Requests List ── */}
+ {volunteerRequests.length > 0 && (
+ <>
+ <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6, fontFamily: 'var(--font-display)' }}>
+ Volunteer Requests
  </h3>
- <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 48 }} className="vol-roles-grid">
- {roles.map((role, i) => {
- const Icon = role.icon;
- const isSelected = selectedRole === role.title;
+ <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 20, fontFamily: 'var(--font-display)' }}>
+ These people need a volunteer to pick up and deliver food for them.
+ </p>
+ <div style={{ marginBottom: 40 }}>
+ <AnimatePresence>
+ {volunteerRequests.map((d, i) => {
+ const dlat = d.donorLat ?? d.lat;
+ const dlng = d.donorLng ?? d.lng;
+ if (!dlat || !dlng) return null;
  return (
- <motion.div key={role.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }}
- whileHover={{ y: -4 }} onClick={() => setSelectedRole(isSelected ? null : role.title)}
- style={{ background: '#fff', border: isSelected ? `2px solid ${role.color}` : '1px solid #e2e8f0', borderRadius: 14, padding: '20px 18px', cursor: 'pointer', boxShadow: isSelected ? `0 4px 16px ${role.color}15` : '0 2px 8px rgba(0,0,0,0.03)' }}>
- <div style={{ width: 40, height: 40, borderRadius: 10, background: `${role.color}10`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
- <Icon size={20} color={role.color} />
+ <motion.div key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ delay: i * 0.04 }}
+ style={{ background: '#fff', border: '1px solid #fca5a5', borderRadius: 14, padding: 18, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 14 }}>
+ <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(239,68,68,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+ <Truck size={22} color="#ef4444" />
  </div>
- <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px', fontFamily: 'var(--font-display)' }}>{role.title}</h4>
- <p style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: 1.5, margin: '0 0 10px', fontFamily: 'var(--font-display)' }}>{role.desc}</p>
- <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
- {role.tags.map((tag) => (
- <span key={tag} style={{ padding: '2px 8px', borderRadius: 12, fontSize: 10, fontWeight: 600, background: `${role.color}10`, color: role.color, fontFamily: 'var(--font-display)' }}>{tag}</span>
- ))}
+ <div style={{ flex: 1, minWidth: 0 }}>
+ <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3, flexWrap: 'wrap' }}>
+ <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>{d.foodType}</span>
+ <StatusPill status="volunteer_requested" />
+ <UrgencyDot urgency={d.urgency} />
  </div>
+ <div style={{ fontSize: '0.8rem', color: '#64748b', fontFamily: 'var(--font-display)' }}>
+ {d.portions} portions · {d.kg} kg · {d.location}
+ </div>
+ <div style={{ fontSize: '0.8rem', color: '#94a3b8', fontFamily: 'var(--font-display)', marginTop: 2 }}>
+ Requested by: <span style={{ fontWeight: 600, color: '#64748b' }}>{d.recipientName || 'Food Recipient'}</span>
+ </div>
+ {d.contactPhone && (
+ <div style={{ fontSize: '0.8rem', color: '#64748b', fontFamily: 'var(--font-display)', marginTop: 2 }}>
+ <Phone size={11} style={{ verticalAlign: -1, marginRight: 3 }} />
+ <a href={`tel:${d.contactPhone}`} style={{ color: '#F97316', textDecoration: 'none', fontWeight: 600 }}>{d.contactPhone}</a>
+ </div>
+ )}
+ </div>
+ <button onClick={() => handleAcceptPickup(d)} style={{ padding: '10px 18px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #F97316, #EA580C)', color: '#fff', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}>
+ <Truck size={14} /> Accept
+ </button>
  </motion.div>
  );
  })}
+ </AnimatePresence>
  </div>
+ </>
+ )}
 
  {/* ── Volunteer Requests Map ── */}
  <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6, fontFamily: 'var(--font-display)' }}>
@@ -313,108 +335,6 @@ export default function Volunteer() {
    )}
  </Map>
  </div>
-
- {/* ── Volunteer Requests List ── */}
- {volunteerRequests.length > 0 && (
- <>
- <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6, fontFamily: 'var(--font-display)' }}>
- Volunteer Requests
- </h3>
- <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 20, fontFamily: 'var(--font-display)' }}>
- These people need a volunteer to pick up and deliver food for them.
- </p>
- <div style={{ marginBottom: 40 }}>
- <AnimatePresence>
- {volunteerRequests.map((d, i) => {
- const dlat = d.donorLat ?? d.lat;
- const dlng = d.donorLng ?? d.lng;
- if (!dlat || !dlng) return null;
- return (
- <motion.div key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ delay: i * 0.04 }}
- style={{ background: '#fff', border: '1px solid #fca5a5', borderRadius: 14, padding: 18, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 14 }}>
- <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(239,68,68,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
- <Truck size={22} color="#ef4444" />
- </div>
- <div style={{ flex: 1, minWidth: 0 }}>
- <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3, flexWrap: 'wrap' }}>
- <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>{d.foodType}</span>
- <StatusPill status="volunteer_requested" />
- <UrgencyDot urgency={d.urgency} />
- </div>
- <div style={{ fontSize: '0.8rem', color: '#64748b', fontFamily: 'var(--font-display)' }}>
- {d.portions} portions · {d.kg} kg · {d.location}
- </div>
- <div style={{ fontSize: '0.8rem', color: '#94a3b8', fontFamily: 'var(--font-display)', marginTop: 2 }}>
- Requested by: <span style={{ fontWeight: 600, color: '#64748b' }}>{d.recipientName || 'Food Recipient'}</span>
- </div>
- {d.contactPhone && (
- <div style={{ fontSize: '0.8rem', color: '#64748b', fontFamily: 'var(--font-display)', marginTop: 2 }}>
- <Phone size={11} style={{ verticalAlign: -1, marginRight: 3 }} />
- <a href={`tel:${d.contactPhone}`} style={{ color: '#F97316', textDecoration: 'none', fontWeight: 600 }}>{d.contactPhone}</a>
- </div>
- )}
- </div>
- <button onClick={() => handleAcceptPickup(d)} style={{ padding: '10px 18px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #F97316, #EA580C)', color: '#fff', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}>
- <Truck size={14} /> Accept
- </button>
- </motion.div>
- );
- })}
- </AnimatePresence>
- </div>
- </>
- )}
-
- {/* ── Available Pickups (regular donations needing delivery) ── */}
- {availablePickups.length > 0 && (
- <>
- <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6, fontFamily: 'var(--font-display)' }}>
- Available Pickups
- </h3>
- <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 20, fontFamily: 'var(--font-display)' }}>
- {availablePickups.length} donation{availablePickups.length !== 1 ? 's' : ''} available. Tap a marker on the map for details, or accept below.
- </p>
- <div style={{ marginBottom: 40 }}>
- <AnimatePresence>
- {availablePickups.map((d, i) => {
- const dlat = d.donorLat ?? d.lat;
- const dlng = d.donorLng ?? d.lng;
- if (!dlat || !dlng) return null;
- return (
- <motion.div key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ delay: i * 0.04 }}
- style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 18, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 14 }}>
- <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(34,197,94,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
- <Package size={22} color="#22c55e" />
- </div>
- <div style={{ flex: 1, minWidth: 0 }}>
- <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3, flexWrap: 'wrap' }}>
- <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>{d.foodType}</span>
- <StatusPill status="available" />
- <UrgencyDot urgency={d.urgency} />
- </div>
- <div style={{ fontSize: '0.8rem', color: '#64748b', fontFamily: 'var(--font-display)' }}>
- {d.portions} portions · {d.kg} kg · {d.location}
- </div>
- <div style={{ fontSize: '0.8rem', color: '#94a3b8', fontFamily: 'var(--font-display)', marginTop: 2 }}>
- Posted by: <span style={{ fontWeight: 600, color: '#64748b' }}>{d.contactName || 'Food Donor'}</span>
- </div>
- {d.contactPhone && (
- <div style={{ fontSize: '0.8rem', color: '#64748b', fontFamily: 'var(--font-display)', marginTop: 2 }}>
- <Phone size={11} style={{ verticalAlign: -1, marginRight: 3 }} />
- <a href={`tel:${d.contactPhone}`} style={{ color: '#F97316', textDecoration: 'none', fontWeight: 600 }}>{d.contactPhone}</a>
- </div>
- )}
- </div>
- <button onClick={() => handleAcceptPickup(d)} style={{ padding: '10px 18px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #22c55e, #16a34a)', color: '#fff', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}>
- <Truck size={14} /> Accept
- </button>
- </motion.div>
- );
- })}
- </AnimatePresence>
- </div>
- </>
- )}
 
  {/* ── How It Works ── */}
  <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ background: 'linear-gradient(135deg, #F97316, #EA580C)', borderRadius: 20, padding: '36px 32px', textAlign: 'center', color: '#fff' }}>
