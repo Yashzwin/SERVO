@@ -1,0 +1,21 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/image-gen",
+      "mountPath": "/api",
+      "method": "OPTIONS",
+      "module": [
+        "api/image-gen.js:onRequestOptions"
+      ]
+    },
+    {
+      "routePath": "/api/image-gen",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/image-gen.js:onRequestPost"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}

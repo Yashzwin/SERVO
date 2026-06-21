@@ -145,6 +145,136 @@ const DEFAULT_POSTS = [
       { id: 'c17', name: 'SERVO HQ', text: 'Featured rescue of the week! Amazing coordination.', time: '3 hrs ago', initial: 'S', color: '#eab308' },
     ],
   },
+  {
+    id: 9,
+    name: 'James W.',
+    city: 'Portland',
+    time: '5 hrs ago',
+    text: 'Health café closing early on a rainy day — rescued 35 smoothie bowls and fresh juices. All kept cold and delivered to the youth shelter within 20 minutes.',
+    meals: 35,
+    co2: 9.8,
+    likes: 22,
+    initial: 'J',
+    color: '#14b8a6',
+    comments: [
+      { id: 'c18', name: 'Youth Shelter', text: 'The kids loved the smoothies! First time they got fresh acai bowls.', time: '4.5 hrs ago', initial: 'Y', color: '#8b5cf6' },
+      { id: 'c19', name: 'Café Owner', text: 'We\'ll call SERVO every time we have extras now. So easy!', time: '4 hrs ago', initial: 'C', color: '#22c55e' },
+    ],
+  },
+  {
+    id: 10,
+    name: 'FoodCycle SF',
+    city: 'San Francisco',
+    time: '6 hrs ago',
+    text: 'Tech campus cafeteria surplus pickup — 150 portions of grain bowls with grilled chicken and roasted vegetables. The kitchen staff even packed extra sauces!',
+    meals: 150,
+    co2: 42.0,
+    likes: 73,
+    initial: 'F',
+    color: '#6366f1',
+    comments: [
+      { id: 'c20', name: 'Campus Chef', text: 'We make too much every Tuesday. Happy it goes to good use.', time: '5.5 hrs ago', initial: 'C', color: '#F97316' },
+      { id: 'c21', name: 'Tenderloin Kitchen', text: '150 meals fed our entire evening service. Incredible.', time: '5 hrs ago', initial: 'T', color: '#eab308' },
+      { id: 'c22', name: 'Volunteer Mike', text: 'The van was packed tight but we made it work!', time: '4.8 hrs ago', initial: 'M', color: '#3b82f6' },
+    ],
+  },
+  {
+    id: 11,
+    name: 'Anika B.',
+    city: 'Boston',
+    time: '7 hrs ago',
+    text: 'End-of-semester cleanup at the university dining hall — rescued 200 portions of pasta, salad, and desserts that would have gone straight to the trash.',
+    meals: 200,
+    co2: 56.0,
+    likes: 91,
+    initial: 'A',
+    color: '#ec4899',
+    comments: [
+      { id: 'c23', name: 'Dining Manager', text: 'We should have called sooner. Next semester we\'ll plan this better.', time: '6.5 hrs ago', initial: 'D', color: '#22c55e' },
+      { id: 'c24', name: 'Cambridge Shelter', text: 'This fed 3 shelters for the entire evening. Thank you!', time: '6 hrs ago', initial: 'C', color: '#F97316' },
+    ],
+  },
+  {
+    id: 12,
+    name: 'Sam & Tina',
+    city: 'Nashville',
+    time: '8 hrs ago',
+    text: 'Church potluck surplus — 70 portions of fried chicken, mac and cheese, and green beans. The congregation was thrilled it went to families in need instead of the bin.',
+    meals: 70,
+    co2: 19.6,
+    likes: 28,
+    initial: 'S',
+    color: '#F97316',
+    comments: [
+      { id: 'c25', name: 'Pastor Davis', text: 'This is what community is about. SERVO makes it so easy to share.', time: '7.5 hrs ago', initial: 'P', color: '#8b5cf6' },
+      { id: 'c26', name: 'Family Services', text: 'Southern comfort food — the families were so grateful!', time: '7 hrs ago', initial: 'F', color: '#22c55e' },
+    ],
+  },
+  {
+    id: 13,
+    name: 'GreenPlate',
+    city: 'Atlanta',
+    time: '9 hrs ago',
+    text: 'Grocery store rescued 100kg of near-expiry produce and dairy — tomatoes, lettuce, yogurt, and cheese. All within date but marked for disposal. Not on our watch!',
+    meals: 180,
+    co2: 31.5,
+    likes: 45,
+    initial: 'G',
+    color: '#22c55e',
+    comments: [
+      { id: 'c27', name: 'Store Manager', text: 'We throw away less now that SERVO is a phone call away.', time: '8.5 hrs ago', initial: 'S', color: '#3b82f6' },
+      { id: 'c28', name: 'Food Bank ATL', text: 'The yogurt and cheese were grabbed immediately. Such a lifesaver.', time: '8 hrs ago', initial: 'F', color: '#eab308' },
+    ],
+  },
+  {
+    id: 14,
+    name: 'Chef Marco',
+    city: 'San Diego',
+    time: '10 hrs ago',
+    text: 'Restaurant week finale — 90 portions of Italian pasta, risotto, and garlic bread. Kept everything warm in chafing dishes. Volunteers delivered hot meals to 3 locations.',
+    meals: 90,
+    co2: 25.2,
+    likes: 38,
+    initial: 'C',
+    color: '#eab308',
+    comments: [
+      { id: 'c29', name: 'Maria L.', text: 'Hot Italian food for the homeless community? That\'s dignity, not just food.', time: '9.5 hrs ago', initial: 'M', color: '#ec4899' },
+      { id: 'c30', name: 'Driver Dan', text: 'My car smelled amazing for hours. Worth it!', time: '9 hrs ago', initial: 'D', color: '#F97316' },
+    ],
+  },
+  {
+    id: 15,
+    name: 'NoFoodWaste NYC',
+    city: 'New York',
+    time: '11 hrs ago',
+    text: 'Street fair surplus rescue — 60 portions of hot dogs, pretzels, and fresh lemonade. Everything still hot and fresh when we delivered to the downtown shelter.',
+    meals: 60,
+    co2: 16.8,
+    likes: 31,
+    initial: 'N',
+    color: '#3b82f6',
+    comments: [
+      { id: 'c31', name: 'Fair Organizer', text: 'We always have leftovers. Happy to partner with SERVO from now on!', time: '10.5 hrs ago', initial: 'F', color: '#22c55e' },
+      { id: 'c32', name: 'Shelter Staff', text: 'Fresh lemonade on a hot day? The residents loved it.', time: '10 hrs ago', initial: 'S', color: '#eab308' },
+    ],
+  },
+  {
+    id: 16,
+    name: 'Community Kitchen',
+    city: 'Philadelphia',
+    time: '12 hrs ago',
+    text: 'Bakery donation pickup — 200 artisan bread rolls and 50 pastries. The smell in the van was incredible. Every single item found a home by dinner time.',
+    meals: 125,
+    co2: 22.0,
+    likes: 56,
+    initial: 'C',
+    color: '#8b5cf6',
+    comments: [
+      { id: 'c33', name: 'Baker Tom', text: 'Instead of throwing away 250 items, they fed 125 people. That\'s what matters.', time: '11.5 hrs ago', initial: 'B', color: '#F97316' },
+      { id: 'c34', name: 'West Philly Kids', text: 'The pastries were a hit with the after-school program!', time: '11 hrs ago', initial: 'W', color: '#ec4899' },
+      { id: 'c35', name: 'SERVO Philly', text: 'Bakery rescues are our specialty. 3 this week alone!', time: '10.5 hrs ago', initial: 'S', color: '#22c55e' },
+    ],
+  },
 ];
 
 const AVATAR_COLORS = ['#F97316', '#3b82f6', '#8b5cf6', '#22c55e', '#eab308', '#ec4899', '#14b8a6', '#6366f1'];
@@ -395,7 +525,6 @@ function PostComposer({ onPost }) {
     setCity('');
     setPostImage(null);
     setImagePreview(null);
-    setSuggestedTitle('');
     setOpen(false);
     toast.success('Rescue posted! 🎉');
   }
@@ -772,37 +901,36 @@ function PostComposer({ onPost }) {
 }
 
 export default function CommunityFeed() {
-  const [posts, setPosts] = useState([]);
+  const [posts, setPosts] = useState(DEFAULT_POSTS);
   const [likedPosts, setLikedPosts] = useState(() => getUserData('liked_posts', {}));
   const [openComments, setOpenComments] = useState({});
 
-  // Real-time Firestore listener for posts
+  // Real-time Firestore listener — merges with DEFAULT_POSTS fallback
   useEffect(() => {
     const q = query(postsRef, orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(q, async (snapshot) => {
-      if (snapshot.empty && !_postsSeeded) {
+      // Seed any posts that don't already exist (dedup by post id)
+      if (!_postsSeeded) {
         _postsSeeded = true;
-        // Seed DEFAULT_POSTS into Firestore on first load
+        const existingIds = new Set(snapshot.docs.map(d => d.data().id));
         for (const p of DEFAULT_POSTS) {
-          await addDoc(postsRef, {
-            ...p,
-            id: p.id,
-            createdAt: p.id, // use existing id as timestamp for ordering
-            deviceId: 'seed',
-          }).catch(() => {});
+          if (!existingIds.has(p.id)) {
+            await addDoc(postsRef, {
+              ...p,
+              id: p.id,
+              createdAt: p.id,
+              deviceId: 'seed',
+            }).catch(() => {});
+          }
         }
-        return; // will re-trigger onSnapshot after seed
+        return; // will re-trigger onSnapshot after seeds land
       }
       const loaded = snapshot.docs.map(d => ({ ...d.data(), _docId: d.id }));
       if (loaded.length > 0) {
         setPosts(loaded);
-      } else if (!_postsSeeded) {
-        // Empty DB, seed defaults
-        _postsSeeded = true;
-        for (const p of DEFAULT_POSTS) {
-          await addDoc(postsRef, { ...p, createdAt: p.id, deviceId: 'seed' }).catch(() => {});
-        }
       }
+    }, () => {
+      // Firestore unreachable or permission denied — keep DEFAULT_POSTS
     });
     return unsub;
   }, []);

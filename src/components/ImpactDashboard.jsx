@@ -156,7 +156,7 @@ export default function ImpactDashboard() {
                   AI Insight of the Day
                 </div>
                 <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-display)' }}>
-                  Powered by SERVO AI Analysis
+                  Powered by Gemini AI
                 </div>
               </div>
               <span style={{

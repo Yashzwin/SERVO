@@ -8,7 +8,9 @@
     "server": "node backend/server.js",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "npm run build && npx wrangler pages deploy dist --project-name=servo-ai --branch=main",
+    "deploy:preview": "npm run build && npx wrangler pages deploy dist --project-name=servo-ai --branch=preview"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

@@ -5,6 +5,7 @@ import { Globe, MapPin, Save, LogOut, CheckCircle, Phone, User, Utensils, Heart,
 import Map, { Marker } from 'react-map-gl/maplibre';
 import toast from 'react-hot-toast';
 import { clearAllUserData } from '../utils/storage';
+import { validateLandLocation } from '../utils/userProfile';
 
 const USER_PROFILE_KEY = 'servo_user_profile';
 
@@ -89,13 +90,15 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
   const [editName, setEditName] = useState(() => profile?.name || '');
   const [editPhone, setEditPhone] = useState(() => profile?.phone || '');
+  const [locationError, setLocationError] = useState('');
 
   const handleMapLoad = useCallback((e) => {
     mapRef.current = e.target;
   }, []);
 
-  const handleMapClick = useCallback((e) => {
+  const handleMapClick = useCallback(async (e) => {
     const { lngLat } = e;
+    setLocationError('');
     setPinPosition([lngLat.lat, lngLat.lng]);
     const countryCode = detectCountryFromCoords(lngLat.lat, lngLat.lng);
     const country = COUNTRIES.find((c) => c.code === countryCode);
@@ -103,6 +106,12 @@ export default function Settings() {
       code: countryCode,
       name: country?.name || 'Your Location',
     });
+
+    const result = await validateLandLocation(lngLat.lat, lngLat.lng);
+    if (!result.valid) {
+      setLocationError(result.reason);
+      setPinPosition(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -112,7 +121,7 @@ export default function Settings() {
   }, [pinPosition]);
 
   function handleSave() {
-    if (!pinPosition || !detectedCountry) return;
+    if (!pinPosition || !detectedCountry || locationError) return;
     const newProfile = {
       ...(profile || {}),
       name: editName.trim() || profile?.name || '',
@@ -137,7 +146,7 @@ export default function Settings() {
     localStorage.removeItem(USER_PROFILE_KEY);
     toast.success('Logged out. Redirecting to onboarding...');
     navigate('/');
-    setTimeout(() => window.location.reload(), 300);
+    window.scrollTo(0, 0);
   }
 
   const mapCenter = pinPosition || [20, 0];
@@ -339,6 +348,24 @@ export default function Settings() {
               )}
             </Map>
           </div>
+
+          {/* Location Error */}
+          {locationError && (
+            <div style={{
+              marginTop: 12,
+              padding: '10px 16px',
+              background: '#fef2f2',
+              borderRadius: 10,
+              border: '1px solid #fecaca',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}>
+              <span style={{ fontSize: '0.85rem', color: '#dc2626', fontWeight: 600 }}>
+                ⚠️ {locationError}
+              </span>
+            </div>
+          )}
 
           {/* Detected Location */}
           {pinPosition && detectedCountry && (

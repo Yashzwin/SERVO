@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Check, Phone, User, ArrowRight, ArrowLeft } from 'lucide-react';
 import Map, { Marker } from 'react-map-gl/maplibre';
 import liquidMotion from '../utils/liquidMotion';
+import { validateLandLocation } from '../utils/userProfile';
 
 const WELCOME_KEY = 'servo_welcome_done';
 const USER_PROFILE_KEY = 'servo_user_profile';
@@ -100,6 +101,7 @@ export default function WelcomeModal({ open, onComplete, pendingRoute }) {
   const [phoneError, setPhoneError] = useState('');
   const [name, setName] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [locationError, setLocationError] = useState('');
 
   // Reset state when modal opens
   useEffect(() => {
@@ -112,12 +114,13 @@ export default function WelcomeModal({ open, onComplete, pendingRoute }) {
       setPhoneError('');
       setName('');
       setConfirming(false);
+      setLocationError('');
     }
   }, [open]);
 
   const canProceed = (() => {
     switch (step) {
-      case 1: return pinPosition !== null;
+      case 1: return pinPosition !== null && !locationError;
       case 2: {
         const err = validatePhone(phoneNumber);
         return !err && phoneNumber.trim().length > 0;
@@ -127,8 +130,9 @@ export default function WelcomeModal({ open, onComplete, pendingRoute }) {
     }
   })();
 
-  const handleMapClick = useCallback((e) => {
+  const handleMapClick = useCallback(async (e) => {
     const { lngLat } = e;
+    setLocationError('');
     setPinPosition([lngLat.lat, lngLat.lng]);
     const countryCode = detectCountryFromCoords(lngLat.lat, lngLat.lng);
     const country = COUNTRIES.find((c) => c.code === countryCode);
@@ -137,6 +141,13 @@ export default function WelcomeModal({ open, onComplete, pendingRoute }) {
       name: country?.name || 'Your Location',
       flag: getFlag(countryCode),
     });
+
+    // Validate land location in background
+    const result = await validateLandLocation(lngLat.lat, lngLat.lng);
+    if (!result.valid) {
+      setLocationError(result.reason);
+      setPinPosition(null);
+    }
   }, []);
 
   const handleNext = useCallback(() => {
@@ -248,6 +259,11 @@ export default function WelcomeModal({ open, onComplete, pendingRoute }) {
                             ? `Detected ${detectedCountry?.name}. Tap Next to continue.`
                             : 'Tap anywhere on the map to mark your spot.'}
                         </p>
+                        {locationError && (
+                          <p style={{ fontSize: '0.8rem', color: '#ef4444', margin: '6px 0 0', fontWeight: 600 }}>
+                            ⚠️ {locationError}
+                          </p>
+                        )}
                       </div>
 
                       <div style={{ flex: 1, minHeight: 0, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--border)', position: 'relative' }}>

@@ -9,7 +9,6 @@
  * @returns {Promise<{ imageUrl: string, model: string }>} — always returns a URL from the backend, or throws on failure.
  */
 export async function generateFoodImage(foodDescription) {
-  console.log(`[SERVO Image] Requesting image for: "${foodDescription}"`);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120000);
@@ -33,6 +32,5 @@ export async function generateFoodImage(foodDescription) {
     throw new Error('No image URL returned');
   }
 
-  console.log(`[SERVO Image] Generated via ${data.model}: ${data.imageUrl}`);
   return { imageUrl: data.imageUrl, model: data.model };
 }

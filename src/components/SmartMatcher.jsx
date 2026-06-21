@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Phone, MapPin, Clock, Leaf, Truck, Loader2, AlertTriangle, Navigation, Bot, Target, Lightbulb, Utensils, Carrot } from 'lucide-react';
+import { Search, Phone, MapPin, Clock, Leaf, Truck, Loader2, AlertTriangle, Navigation, Bot, Target, Lightbulb, Utensils, Carrot, Sparkles } from 'lucide-react';
 import { findBestMatches } from '../utils/aiEngine';
 import mockRecipients from '../data/mockRecipients';
 import TextReveal from './TextReveal';
@@ -756,8 +756,12 @@ export default function SmartMatcher() {
  <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8, fontFamily: 'var(--font-display)' }}>
  AI is finding the best matches...
  </div>
- <div style={{ fontSize: 14, color: '#94a3b8', marginBottom: 16, fontFamily: 'var(--font-display)' }}>
+ <div style={{ fontSize: 14, color: '#94a3b8', marginBottom: 16, fontFamily: 'var(--font-display)', display: 'flex', alignItems: 'center', gap: 6 }}>
  Analyzing distance, capacity, and dietary compatibility
+ </div>
+ <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'center', marginBottom: 12 }}>
+   <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
+   <span style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-display)' }}>Powered by Gemini AI</span>
  </div>
  <div className="loading-dots">
  <div className="loading-dot" />

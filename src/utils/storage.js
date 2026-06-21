@@ -65,7 +65,7 @@ export function clearAllUserData() {
   if (!userId) return;
 
   const keys = [
-    'donations', 'stats', 'community_posts',
+    'stats', 'community_posts',
     'scanner_state', 'active_pickup', 'active_delivery',
     'device_id',
   ];
@@ -77,7 +77,7 @@ export function clearAllUserData() {
   // Also clean up legacy flat keys if they belong to this user
   try {
     const legacyKeys = [
-      'servo_donations', 'servo_stats', 'servo_community_posts',
+      'servo_stats', 'servo_community_posts',
       'servo_scanner_state', 'servo_active_pickup', 'servo_active_delivery',
     ];
     legacyKeys.forEach((k) => localStorage.removeItem(k));

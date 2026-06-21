@@ -3,7 +3,27 @@ const DEMO_MODE = import.meta.env?.VITE_DEMO_MODE !== 'false';
 const GEMINI_API_KEY = import.meta.env?.VITE_GEMINI_API_KEY || "";
 const GEMINI_MODEL = import.meta.env?.VITE_GEMINI_MODEL || "gemini-2.0-flash";
 
-console.log(`[SERVO] DEMO_MODE=${DEMO_MODE} | API_KEY=${GEMINI_API_KEY ? GEMINI_API_KEY.slice(0, 6) + '...' : 'NONE'} | MODEL=${GEMINI_MODEL}`);
+// ── Startup health check: confirm Gemini API is reachable ──
+(async function _startupHealthCheck() {
+  if (DEMO_MODE || !GEMINI_API_KEY) {
+    _liveAIStatus = false;
+    return;
+  }
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}?key=${GEMINI_API_KEY}`
+    );
+    if (res.ok) {
+      _liveAIStatus = true;
+    } else {
+      _liveAIStatus = false;
+      console.warn(`[SERVO] ⚠️ Gemini model check returned ${res.status} — live AI may not work`);
+    }
+  } catch {
+    _liveAIStatus = false;
+    console.warn('[SERVO] ⚠️ Gemini API unreachable at startup — offline mode');
+  }
+})();
 
 function getApiKey() {
   return GEMINI_API_KEY;
@@ -442,15 +462,12 @@ export async function analyzeFoodWithAI(description, imageBase64 = null) {
 
   let textContent;
   try {
-    console.log('[SERVO] Calling Gemini:', GEMINI_MODEL, 'input:', sanitized.slice(0, 80));
     textContent = await callGemini(parts, 1024);
-    console.log('[SERVO] Gemini responded:', textContent.slice(0, 200));
   } catch (err) {
     console.warn('[SERVO] Live API failed, using local analysis:', err.message);
     // Use local analysis — it handles any food name reasonably
     const parsed = parseDescription(sanitized);
     const analysis = generateAnalysis(parsed, sanitized);
-    analysis.aiSuggestion = `[AI offline] ${analysis.aiSuggestion}`;
     return analysis;
   }
 
@@ -725,6 +742,10 @@ Remember: SERVO is a global food rescue platform. Distances are in km (Haversine
 }
 
 export { DEMO_MODE };
+
+// ── Live AI status (updated by startup health check) ──
+let _liveAIStatus = !DEMO_MODE && !!GEMINI_API_KEY;
+export function isLiveAI() { return _liveAIStatus; }
 
 // ────────────────────────────────────────────────────────────
 // AI Vision: Detect food from image

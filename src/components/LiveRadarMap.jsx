@@ -82,7 +82,8 @@ const scopedCSS = `
  flex-shrink: 0;
  display: flex;
  flex-direction: column;
- gap: 12px;
+ gap: 0;
+ height: 700px;
  }
  .radar-map-area { flex: 1; min-width: 0; }
 
@@ -115,8 +116,8 @@ const scopedCSS = `
  display: flex;
  flex-direction: column;
  gap: 8px;
- max-height: 80vh;
- min-height: 400px;
+ flex: 1;
+ min-height: 0;
  overflow-y: auto;
  padding-right: 4px;
  }
@@ -186,14 +187,47 @@ const scopedCSS = `
 
  @media (max-width: 768px) {
  .radar-flex { flex-direction: column; }
- .radar-sidebar { width: 100%; }
- .donation-scroll { max-height: 50vh; }
+ .radar-sidebar { width: 100%; height: auto; }
+ .donation-scroll { height: auto; max-height: 50vh; }
  }
 `;
 
 /* ------------------------------------------------------------------ */
 /* Helpers */
 /* ------------------------------------------------------------------ */
+
+function getFoodEmoji(category, foodType) {
+  const type = (foodType || '').toLowerCase();
+  const cat = (category || '').toLowerCase();
+  if (type.includes('biryani') || type.includes('rice') || type.includes('pasta') || type.includes('noodle')) return '🍜';
+  if (type.includes('salad') || type.includes('vegetable')) return '🥗';
+  if (type.includes('bread') || type.includes('bakery') || type.includes('roll') || type.includes('baguette')) return '🍞';
+  if (type.includes('fruit') || type.includes('berry') || type.includes('melon')) return '🍎';
+  if (type.includes('cake') || type.includes('dessert') || type.includes('pastry') || type.includes('samosa')) return '🍰';
+  if (type.includes('milk') || type.includes('cheese') || type.includes('yogurt') || cat === 'dairy') return '🧀';
+  if (type.includes('chicken') || type.includes('beef') || type.includes('meat') || type.includes('lasagna') || type.includes('tikka') || type.includes('butter chicken')) return '🍗';
+  if (type.includes('pizza')) return '🍕';
+  if (type.includes('burger')) return '🍔';
+  if (type.includes('egg') || type.includes('omelette')) return '🍳';
+  if (type.includes('soup')) return '🥣';
+  if (type.includes('juice') || type.includes('drink')) return '🧃';
+  if (type.includes('canned') || type.includes('packaged') || cat === 'packaged') return '🥫';
+  if (type.includes('fish') || type.includes('seafood')) return '🐟';
+  if (type.includes('corn')) return '🌽';
+  return '🍽️';
+}
+
+function getFoodBgColor(category) {
+  const cat = (category || '').toLowerCase();
+  switch (cat) {
+    case 'cooked': return 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)';
+    case 'raw': return 'linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)';
+    case 'bakery': return 'linear-gradient(135deg, #fef9c3 0%, #fef08a 100%)';
+    case 'packaged': return 'linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%)';
+    case 'dairy': return 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)';
+    default: return 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)';
+  }
+}
 
 function parseExpiryHours(shelfLife) {
  if (typeof shelfLife === 'number') return shelfLife;
@@ -754,13 +788,20 @@ function PopupContent({ donation, onClaim, remainingHours }) {
 
  return (
  <div className="popup-content">
- {donation.imageUrl && (
- <div style={{ width: 'calc(100% + 32px)', marginLeft: -16, marginTop: -16, height: 140, overflow: 'hidden', borderRadius: '12px 12px 0 0', marginBottom: 12, background: '#f8fafc' }}>
-   <img src={donation.imageUrl} alt={donation.foodType}
-     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-     onError={(e) => { e.target.style.display = 'none'; }} />
+ <div style={{ width: 'calc(100% + 32px)', marginLeft: -16, marginTop: -16, height: 140, overflow: 'hidden', borderRadius: '12px 12px 0 0', marginBottom: 12, background: getFoodBgColor(donation.category), position: 'relative' }}>
+   {donation.imageUrl && (
+     <img src={donation.imageUrl} alt={donation.foodType}
+       style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
+       onError={(e) => { e.target.style.display = 'none'; }} />
+   )}
+   <div style={{
+     position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
+     display: 'flex', alignItems: 'center', justifyContent: 'center',
+     fontSize: '3.5rem', zIndex: 0,
+   }}>
+     {getFoodEmoji(donation.category, donation.foodType)}
+   </div>
  </div>
- )}
  <div className="popup-header">
  <span className="popup-donor">{donation.donor || donation.foodType || 'Food Donation'}</span>
  {isUserDonation && <span style={{ fontSize: 10, background: '#fff7ed', color: '#ea580c', border: '1px solid #fed7aa', borderRadius: 12, padding: '2px 8px', fontWeight: 600 }}>Yours</span>}
@@ -856,13 +897,20 @@ function DonationCard({ donation, isSelected, onSelect, onFlyTo, onClaim }) {
    className={`donation-card ${isSelected ? 'selected' : ''}`}
    onClick={() => onSelect(donation)}
  >
-   {donation.imageUrl && (
-     <div style={{ width: '100%', height: 80, borderRadius: 8, overflow: 'hidden', marginBottom: 8, background: '#f8fafc' }}>
+   <div style={{ width: '100%', height: 80, borderRadius: 8, overflow: 'hidden', marginBottom: 8, background: getFoodBgColor(donation.category), position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+     {donation.imageUrl ? (
        <img src={donation.imageUrl} alt={donation.foodType}
-         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
          onError={(e) => { e.target.style.display = 'none'; }} />
+     ) : null}
+     <div style={{
+       position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
+       display: 'flex', alignItems: 'center', justifyContent: 'center',
+       fontSize: '2rem', zIndex: 0,
+     }}>
+       {getFoodEmoji(donation.category, donation.foodType)}
      </div>
-   )}
+   </div>
    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
        <span className={getBadgeClass(donation.expiryStatus || (hours <= 6 ? 'critical' : hours <= 24 ? 'expiring' : 'fresh'))}>
@@ -978,7 +1026,7 @@ export default function LiveRadarMap() {
  // Filter: first by proximity (large radius so all are included when no profile),
  // then by category. The old code passed activeFilter as radiusKm which caused
  // a NaN comparison that hid ALL donations.
- const nearbyDonations = filterByProximity(donations, profile?.lat, profile?.lng, 50);
+ const nearbyDonations = filterByProximity(donations, profile?.lat, profile?.lng, 50, 'donorLat', 'donorLng', getMyPhone());
  const filteredDonations = nearbyDonations
    .filter((d) => d.status === 'available')
    .filter((d) => activeFilter === 'all' || d.category === activeFilter);

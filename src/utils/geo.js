@@ -33,15 +33,25 @@ export function isWithinRadius(lat1, lng1, lat2, lng2, radiusKm = 50) {
  * - If centerLat/centerLng is null (no user profile), returns ALL items
  *   so the sidebar and map still show donations.
  * - Items with null coords are still included (shown in list, skipped on map).
+ * - Mock/demo donations and the current user's own donations always show.
  */
-export function filterByProximity(items, centerLat, centerLng, radiusKm = 50, latKey = 'donorLat', lngKey = 'donorLng') {
+export function filterByProximity(items, centerLat, centerLng, radiusKm = 50, latKey = 'donorLat', lngKey = 'donorLng', userPhone = null) {
   // No user location known → show everything (can't filter by distance)
   if (centerLat == null || centerLng == null) return [...items];
+  const userClean = (userPhone || '').replace(/\D/g, '');
   return items.filter((item) => {
     const dlat = item[latKey] ?? item.lat;
     const dlng = item[lngKey] ?? item.lng;
     // Donation has no coordinates — include it in list (map renderer skips it)
     if (dlat == null || dlng == null) return true;
+    // Mock/demo donations — always show everywhere
+    const id = item.id || '';
+    if (id.startsWith('MOCK-') || id.startsWith('seed-')) return true;
+    // Current user's own donations — always show (even if far away)
+    if (userClean) {
+      const dPhone = (item.donorPhone || item.contactPhone || '').replace(/\D/g, '');
+      if (dPhone && dPhone === userClean) return true;
+    }
     return isWithinRadius(centerLat, centerLng, dlat, dlng, radiusKm);
   });
 }

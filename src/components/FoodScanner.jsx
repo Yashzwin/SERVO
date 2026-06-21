@@ -640,7 +640,7 @@ export default function FoodScanner() {
  <div className="scanning-dot" />
  <div className="scanning-dot" />
  </div>
- <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 400 }}>AI is processing your description</div>
+ <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 400 }}>Gemini AI is analyzing your food</div>
  <motion.button
  onClick={handleCancel}
  whileHover={{ scale: 1.03 }}

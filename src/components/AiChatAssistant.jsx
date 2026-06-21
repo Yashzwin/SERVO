@@ -426,7 +426,10 @@ export default function AiChatAssistant({ isOpen, onClose }) {
                   </div>
                   <div>
                     <div className="servo-chat-header-title">SERVO AI</div>
-                    <div className="servo-chat-header-sub">Ask about food rescue</div>
+                    <div className="servo-chat-header-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
+                      Powered by Gemini
+                    </div>
                   </div>
                 </div>
                 <button className="servo-chat-close" onClick={onClose}>

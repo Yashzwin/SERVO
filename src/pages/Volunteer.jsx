@@ -53,19 +53,54 @@ function UrgencyDot({ urgency }) {
  );
 }
 
+/* ── Food emoji/color fallback helpers ── */
+function getFoodEmoji(category, foodType) {
+  const type = (foodType || '').toLowerCase();
+  const cat = (category || '').toLowerCase();
+  if (type.includes('pasta') || type.includes('noodle') || type.includes('rice') || type.includes('biryani')) return '🍜';
+  if (type.includes('salad') || type.includes('vegetable')) return '🥗';
+  if (type.includes('bread') || type.includes('bakery') || type.includes('roll') || type.includes('baguette')) return '🍞';
+  if (type.includes('fruit') || type.includes('berry') || type.includes('melon')) return '🍎';
+  if (type.includes('cake') || type.includes('dessert') || type.includes('pastry') || type.includes('samosa')) return '🍰';
+  if (type.includes('milk') || type.includes('cheese') || type.includes('yogurt') || cat === 'dairy') return '🧀';
+  if (type.includes('chicken') || type.includes('beef') || type.includes('meat') || type.includes('lasagna') || type.includes('tikka') || type.includes('butter chicken')) return '🍗';
+  if (type.includes('pizza')) return '🍕';
+  if (type.includes('burger')) return '🍔';
+  if (type.includes('egg') || type.includes('omelette')) return '🍳';
+  if (type.includes('soup')) return '🥣';
+  if (type.includes('juice') || type.includes('drink')) return '🧃';
+  if (type.includes('canned') || type.includes('packaged') || cat === 'packaged') return '🥫';
+  if (type.includes('fish') || type.includes('seafood')) return '🐟';
+  return '🍽️';
+}
+function getFoodBgColor(category) {
+  const cat = (category || '').toLowerCase();
+  switch (cat) {
+    case 'cooked': return 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)';
+    case 'raw': return 'linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)';
+    case 'bakery': return 'linear-gradient(135deg, #fef9c3 0%, #fef08a 100%)';
+    case 'packaged': return 'linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%)';
+    case 'dairy': return 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)';
+    default: return 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)';
+  }
+}
+
 /* ── Map popup ── */
 function VolunteerPopup({ donation, onAccept }) {
  const hours = parseExpiryHours(donation.expiresIn || donation.shelfLife);
  const isVolReq = donation.status === 'volunteer_requested';
  return (
  <div style={{ minWidth: 200 }}>
- {donation.imageUrl && (
- <div style={{ width: 'calc(100% + 24px)', marginLeft: -12, marginTop: -12, height: 100, borderRadius: '8px 8px 0 0', overflow: 'hidden', marginBottom: 8, background: '#f8fafc' }}>
-   <img src={donation.imageUrl} alt={donation.foodType}
-     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-     onError={(e) => { e.target.style.display = 'none'; }} />
+ <div style={{ width: 'calc(100% + 24px)', marginLeft: -12, marginTop: -12, height: 100, borderRadius: '8px 8px 0 0', overflow: 'hidden', marginBottom: 8, background: getFoodBgColor(donation.category), position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+   {donation.imageUrl && (
+     <img src={donation.imageUrl} alt={donation.foodType}
+       style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
+       onError={(e) => { e.target.style.display = 'none'; }} />
+   )}
+   <div style={{ position: donation.imageUrl ? 'absolute' : 'relative', top: 0, left: 0, width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', zIndex: 0 }}>
+     {getFoodEmoji(donation.category, donation.foodType)}
+   </div>
  </div>
- )}
  <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)', marginBottom: 4 }}>
  {donation.contactName || donation.foodType || 'Food Donation'}
  {isVolReq && <span style={{ fontSize: 10, color: '#ef4444', fontWeight: 700, marginLeft: 6, background: 'rgba(239,68,68,0.1)', padding: '2px 6px', borderRadius: 8 }}>NEEDS VOLUNTEER</span>}

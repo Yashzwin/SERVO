@@ -28,28 +28,95 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { getDeviceId } from './deviceId';
-import { getPhone, getUserId } from './userProfile';
+import { getPhone, getUserProfile } from './userProfile';
 import { getUserData, setUserData, migrateLegacyData } from './storage';
 
 // ── Migrate legacy flat keys into user-scoped keys (once) ──
 try { migrateLegacyData(); } catch { /* ignore */ }
 
-// ── localStorage helpers (user-scoped) ──
+// ── Donations are SHARED data — use a global key, not user-scoped ──
+const DONATIONS_GLOBAL_KEY = 'servo_donations_global';
+
 function _loadFromStorage() {
-  return getUserData('donations', []);
+  try {
+    const raw = localStorage.getItem(DONATIONS_GLOBAL_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch { /* ignore */ }
+
+  // Migration: pull donations from any existing user-scoped keys
+  try {
+    const allKeys = Object.keys(localStorage);
+    const donationKeys = allKeys.filter(k => k.startsWith('servo_donations_') && !k.includes('_global'));
+    let merged = [];
+    for (const dk of donationKeys) {
+      try {
+        const data = JSON.parse(localStorage.getItem(dk));
+        if (Array.isArray(data)) merged = merged.concat(data);
+      } catch { /* ignore */ }
+    }
+    if (merged.length > 0) {
+      localStorage.setItem(DONATIONS_GLOBAL_KEY, JSON.stringify(merged));
+      return merged;
+    }
+  } catch { /* ignore */ }
+
+  return [];
 }
 
 function _saveToStorage(list) {
-  setUserData('donations', list);
+  try {
+    localStorage.setItem(DONATIONS_GLOBAL_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.error('localStorage write failed:', e);
+  }
 }
 
 // ── Primary cache (loaded instantly from localStorage) ──
 let _cachedDonations = _loadFromStorage();
 
-// ── Seed realistic mock donations on first visit ──
+// ── Mock image cache key (defined here so _seedMockDonations can use it) ──
+const MOCK_IMAGE_KEY = 'servo_mock_ai_images_v2';
+
+// ── Seed realistic mock donations on first visit (or location change) ──
 function _seedMockDonations() {
-  if (getUserData('mocks_seeded', false)) return;
   const now = Date.now();
+
+  // Place mock donations near the user (or NYC if no location)
+  const profile = getUserProfile();
+  const baseLat = profile?.lat || 40.7128;
+  const baseLng = profile?.lng || -74.006;
+  const city = profile?.city || 'Your Area';
+
+  // Check if we already seeded at a similar location (within ~0.01° ≈ 1km)
+  const seedData = getUserData('mocks_seed_info_v8', null);
+  const alreadySeeded = getUserData('mocks_seeded_v8', false);
+  if (alreadySeeded && seedData) {
+    const distLat = Math.abs(seedData.lat - baseLat);
+    const distLng = Math.abs(seedData.lng - baseLng);
+    // Location hasn't moved significantly — skip re-seed
+    if (distLat < 0.01 && distLng < 0.01) return;
+    // Location moved — remove old mocks and re-seed below
+    _cachedDonations = _cachedDonations.filter((d) => !d.id.startsWith('MOCK-'));
+  }
+
+  // Spread donations 0.5–4km around user
+  function offset(base, range) {
+    return Math.round((base + (Math.random() - 0.5) * range) * 10000) / 10000;
+  }
+
+  // Load cached AI images so mocks get them immediately on re-seed
+  const cachedImages = getUserData(MOCK_IMAGE_KEY, null) || {};
+
+  // Stable food images — specific Unsplash photo IDs that never change
+  const foodImages = {
+    'MOCK-001': 'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?w=400&h=300&fit=crop',
+    'MOCK-002': 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop',
+    'MOCK-003': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&h=300&fit=crop',
+    'MOCK-004': 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400&h=300&fit=crop',
+    'MOCK-005': 'https://images.unsplash.com/photo-1574894709920-11b28e7367e3?w=400&h=300&fit=crop',
+    'MOCK-006': 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=400&h=300&fit=crop',
+  };
+
   const mocks = [
     {
       id: 'MOCK-001',
@@ -58,34 +125,24 @@ function _seedMockDonations() {
       portions: 25,
       kg: 12,
       description: '25 portions of chicken pasta bake, just prepared. Includes cheese topping, garlic bread on the side.',
-      location: "Tony's Italian Kitchen, Downtown",
+      location: `Italian Kitchen, ${city}`,
       contactName: 'Marco',
       contactPhone: '(555) 234-5678',
       donorPhone: '(555) 234-5678',
       urgency: 'high',
-      shelfLife: 4,
+      shelfLife: 6,
       co2Saved: 18,
       status: 'available',
-      claimedBy: null,
-      claimedAt: null,
-      deliveredAt: null,
-      createdAt: now - (1 * 60 * 60 * 1000), // created 1 hour ago → 3h left
+      claimedBy: null, claimedAt: null, deliveredAt: null,
+      createdAt: now - (1 * 60 * 60 * 1000),
       deviceId: 'seed-001',
-      lat: 40.7128,
-      lng: -74.006,
-      donorLat: 40.7128,
-      donorLng: -74.006,
-      imageUrl: null,
-      pickupType: null,
-      recipientName: null,
-      recipientLat: null,
-      recipientLng: null,
-      volunteerDeviceId: null,
-      volunteerLat: null,
-      volunteerLng: null,
-      driveTimeMinutes: null,
-      volunteerName: null,
-      volunteerPhone: null,
+      lat: offset(baseLat, 0.02), lng: offset(baseLng, 0.03),
+      donorLat: offset(baseLat, 0.02), donorLng: offset(baseLng, 0.03),
+      imageUrl: cachedImages['MOCK-001'] || foodImages['MOCK-001'],
+      pickupType: null, recipientName: null,
+      recipientLat: null, recipientLng: null, volunteerDeviceId: null,
+      volunteerLat: null, volunteerLng: null, driveTimeMinutes: null,
+      volunteerName: null, volunteerPhone: null,
     },
     {
       id: 'MOCK-002',
@@ -94,7 +151,7 @@ function _seedMockDonations() {
       portions: 15,
       kg: 8,
       description: '15 mixed salad bowls with organic greens, cherry tomatoes, cucumber, and vinaigrette dressing.',
-      location: 'GreenLeaf Cafe, Midtown',
+      location: `GreenLeaf Cafe, ${city}`,
       contactName: 'Sarah',
       contactPhone: '(555) 876-5432',
       donorPhone: '(555) 876-5432',
@@ -102,26 +159,16 @@ function _seedMockDonations() {
       shelfLife: 3,
       co2Saved: 6,
       status: 'available',
-      claimedBy: null,
-      claimedAt: null,
-      deliveredAt: null,
-      createdAt: now - (2.2 * 60 * 60 * 1000), // created 2.2h ago → 0.8h left
+      claimedBy: null, claimedAt: null, deliveredAt: null,
+      createdAt: now - (30 * 60 * 1000),
       deviceId: 'seed-002',
-      lat: 40.7589,
-      lng: -73.9851,
-      donorLat: 40.7589,
-      donorLng: -73.9851,
-      imageUrl: null,
-      pickupType: null,
-      recipientName: null,
-      recipientLat: null,
-      recipientLng: null,
-      volunteerDeviceId: null,
-      volunteerLat: null,
-      volunteerLng: null,
-      driveTimeMinutes: null,
-      volunteerName: null,
-      volunteerPhone: null,
+      lat: offset(baseLat, 0.015), lng: offset(baseLng, 0.02),
+      donorLat: offset(baseLat, 0.015), donorLng: offset(baseLng, 0.02),
+      imageUrl: cachedImages['MOCK-002'] || foodImages['MOCK-002'],
+      pickupType: null, recipientName: null,
+      recipientLat: null, recipientLng: null, volunteerDeviceId: null,
+      volunteerLat: null, volunteerLng: null, driveTimeMinutes: null,
+      volunteerName: null, volunteerPhone: null,
     },
     {
       id: 'MOCK-003',
@@ -130,34 +177,24 @@ function _seedMockDonations() {
       portions: 40,
       kg: 20,
       description: '40 bread rolls, 12 baguettes, and 8 sourdough loaves from this morning. Perfectly fresh.',
-      location: 'Sunrise Bakery, Brooklyn',
+      location: `Sunrise Bakery, ${city}`,
       contactName: 'David',
       contactPhone: '(555) 111-2233',
       donorPhone: '(555) 111-2233',
       urgency: 'medium',
-      shelfLife: 18,
+      shelfLife: 24,
       co2Saved: 14,
       status: 'available',
-      claimedBy: null,
-      claimedAt: null,
-      deliveredAt: null,
-      createdAt: now - (3 * 60 * 60 * 1000), // created 3h ago → 15h left
+      claimedBy: null, claimedAt: null, deliveredAt: null,
+      createdAt: now - (2 * 60 * 60 * 1000),
       deviceId: 'seed-003',
-      lat: 40.6782,
-      lng: -73.9442,
-      donorLat: 40.6782,
-      donorLng: -73.9442,
-      imageUrl: null,
-      pickupType: null,
-      recipientName: null,
-      recipientLat: null,
-      recipientLng: null,
-      volunteerDeviceId: null,
-      volunteerLat: null,
-      volunteerLng: null,
-      driveTimeMinutes: null,
-      volunteerName: null,
-      volunteerPhone: null,
+      lat: offset(baseLat, 0.03), lng: offset(baseLng, 0.04),
+      donorLat: offset(baseLat, 0.03), donorLng: offset(baseLng, 0.04),
+      imageUrl: cachedImages['MOCK-003'] || foodImages['MOCK-003'],
+      pickupType: null, recipientName: null,
+      recipientLat: null, recipientLng: null, volunteerDeviceId: null,
+      volunteerLat: null, volunteerLng: null, driveTimeMinutes: null,
+      volunteerName: null, volunteerPhone: null,
     },
     {
       id: 'MOCK-004',
@@ -166,34 +203,24 @@ function _seedMockDonations() {
       portions: 50,
       kg: 30,
       description: '50 canned goods: beans, corn, tuna, tomatoes, and soups. All unopened and within date.',
-      location: 'Harvest Market, Queens',
+      location: `Harvest Market, ${city}`,
       contactName: 'Patricia',
       contactPhone: '(555) 444-7890',
       donorPhone: '(555) 444-7890',
       urgency: 'low',
-      shelfLife: 168,
+      shelfLife: 72,
       co2Saved: 22,
       status: 'available',
-      claimedBy: null,
-      claimedAt: null,
-      deliveredAt: null,
-      createdAt: now - (6 * 60 * 60 * 1000), // created 6h ago → 162h left
+      claimedBy: null, claimedAt: null, deliveredAt: null,
+      createdAt: now - (4 * 60 * 60 * 1000),
       deviceId: 'seed-004',
-      lat: 40.7282,
-      lng: -73.7949,
-      donorLat: 40.7282,
-      donorLng: -73.7949,
-      imageUrl: null,
-      pickupType: null,
-      recipientName: null,
-      recipientLat: null,
-      recipientLng: null,
-      volunteerDeviceId: null,
-      volunteerLat: null,
-      volunteerLng: null,
-      driveTimeMinutes: null,
-      volunteerName: null,
-      volunteerPhone: null,
+      lat: offset(baseLat, 0.04), lng: offset(baseLng, 0.05),
+      donorLat: offset(baseLat, 0.04), donorLng: offset(baseLng, 0.05),
+      imageUrl: cachedImages['MOCK-004'] || foodImages['MOCK-004'],
+      pickupType: null, recipientName: null,
+      recipientLat: null, recipientLng: null, volunteerDeviceId: null,
+      volunteerLat: null, volunteerLng: null, driveTimeMinutes: null,
+      volunteerName: null, volunteerPhone: null,
     },
     {
       id: 'MOCK-005',
@@ -202,7 +229,7 @@ function _seedMockDonations() {
       portions: 20,
       kg: 15,
       description: '20 large trays of homemade beef lasagna. Made with premium ground beef, ricotta, and marinara. Still warm.',
-      location: "Nonna's Kitchen, Harlem",
+      location: `Nonna's Kitchen, ${city}`,
       contactName: 'Rosa',
       contactPhone: '(555) 555-0012',
       donorPhone: '(555) 555-0012',
@@ -210,26 +237,16 @@ function _seedMockDonations() {
       shelfLife: 5,
       co2Saved: 20,
       status: 'volunteer_requested',
-      claimedBy: null,
-      claimedAt: null,
-      deliveredAt: null,
-      createdAt: now - (0.5 * 60 * 60 * 1000), // created 30min ago → 4.5h left
+      claimedBy: null, claimedAt: null, deliveredAt: null,
+      createdAt: now - (20 * 60 * 1000),
       deviceId: 'seed-005',
-      lat: 40.8116,
-      lng: -73.9465,
-      donorLat: 40.8116,
-      donorLng: -73.9465,
-      imageUrl: null,
-      pickupType: 'volunteer',
-      recipientName: null,
-      recipientLat: null,
-      recipientLng: null,
-      volunteerDeviceId: null,
-      volunteerLat: null,
-      volunteerLng: null,
-      driveTimeMinutes: null,
-      volunteerName: null,
-      volunteerPhone: null,
+      lat: offset(baseLat, 0.01), lng: offset(baseLng, 0.015),
+      donorLat: offset(baseLat, 0.01), donorLng: offset(baseLng, 0.015),
+      imageUrl: cachedImages['MOCK-005'] || foodImages['MOCK-005'],
+      pickupType: 'volunteer', recipientName: null,
+      recipientLat: null, recipientLng: null, volunteerDeviceId: null,
+      volunteerLat: null, volunteerLng: null, driveTimeMinutes: null,
+      volunteerName: null, volunteerPhone: null,
     },
     {
       id: 'MOCK-006',
@@ -238,40 +255,31 @@ function _seedMockDonations() {
       portions: 10,
       kg: 12,
       description: '10 large fruit platters with strawberries, grapes, melon, and pineapple. Prepared for a corporate event that was cancelled.',
-      location: 'Grand Hotel, Times Square',
+      location: `Grand Hotel, ${city}`,
       contactName: 'James',
       contactPhone: '(555) 333-8888',
       donorPhone: '(555) 333-8888',
       urgency: 'high',
-      shelfLife: 6,
+      shelfLife: 4,
       co2Saved: 10,
       status: 'available',
-      claimedBy: null,
-      claimedAt: null,
-      deliveredAt: null,
-      createdAt: now - (2 * 60 * 60 * 1000), // created 2h ago → 4h left
+      claimedBy: null, claimedAt: null, deliveredAt: null,
+      createdAt: now - (10 * 60 * 1000),
       deviceId: 'seed-006',
-      lat: 40.758,
-      lng: -73.9855,
-      donorLat: 40.758,
-      donorLng: -73.9855,
-      imageUrl: null,
-      pickupType: null,
-      recipientName: null,
-      recipientLat: null,
-      recipientLng: null,
-      volunteerDeviceId: null,
-      volunteerLat: null,
-      volunteerLng: null,
-      driveTimeMinutes: null,
-      volunteerName: null,
-      volunteerPhone: null,
+      lat: offset(baseLat, 0.02), lng: offset(baseLng, 0.025),
+      donorLat: offset(baseLat, 0.02), donorLng: offset(baseLng, 0.025),
+      imageUrl: cachedImages['MOCK-006'] || foodImages['MOCK-006'],
+      pickupType: null, recipientName: null,
+      recipientLat: null, recipientLng: null, volunteerDeviceId: null,
+      volunteerLat: null, volunteerLng: null, driveTimeMinutes: null,
+      volunteerName: null, volunteerPhone: null,
     },
   ];
 
   _cachedDonations = [...mocks, ..._cachedDonations];
   _saveToStorage(_cachedDonations);
-  setUserData('mocks_seeded', true);
+  setUserData('mocks_seeded_v8', true);
+  setUserData('mocks_seed_info_v8', { lat: baseLat, lng: baseLng, city });
   emit('servo-donations-change');
 
   // Sync to Firestore (fire-and-forget)
@@ -280,6 +288,71 @@ function _seedMockDonations() {
   });
 }
 _seedMockDonations();
+
+// ── Background AI image generation for mock donations (runs once, cached forever) ──
+async function _generateMockImages() {
+  const cached = getUserData(MOCK_IMAGE_KEY, null);
+  if (cached && Object.keys(cached).length >= 6) return;
+
+  const foods = [
+    { id: 'MOCK-001', prompt: 'chicken pasta bake in white baking dish, golden melted cheese, parsley garnish' },
+    { id: 'MOCK-002', prompt: 'fresh vegetable salad bowls, mixed greens, cherry tomatoes, cucumber' },
+    { id: 'MOCK-003', prompt: 'artisan bread assortment, sourdough loaves, baguettes, dinner rolls on wooden board' },
+    { id: 'MOCK-004', prompt: 'assorted canned goods, beans, corn, tuna, tomatoes on grocery shelf' },
+    { id: 'MOCK-005', prompt: 'beef lasagna in catering tray, layers of pasta, melted cheese, marinara sauce' },
+    { id: 'MOCK-006', prompt: 'colorful fruit platters, strawberries, grapes, melon, pineapple on white trays' },
+  ];
+
+  const images = { ...(cached || {}) };
+
+  for (const food of foods) {
+    if (images[food.id]) continue;
+    try {
+      // Generating mock image via /api/image-gen
+      const res = await fetch('/api/image-gen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: food.prompt }),
+      });
+
+      if (!res.ok) {
+        console.warn(`[SERVO] Image gen failed for ${food.id}: HTTP ${res.status}`);
+        continue;
+      }
+
+      const data = await res.json();
+      if (data.imageUrl) {
+        images[food.id] = data.imageUrl;
+      }
+    } catch (err) {
+      console.warn(`[SERVO] Image gen error for ${food.id}:`, err.message);
+    }
+    // Small delay between requests
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+
+  if (Object.keys(images).length > 0) {
+    setUserData(MOCK_IMAGE_KEY, images);
+    // Patch live donations with the generated images
+    let changed = false;
+    _cachedDonations = _cachedDonations.map((d) => {
+      if (d.id.startsWith('MOCK-') && images[d.id] && d.imageUrl !== images[d.id]) {
+        changed = true;
+        return { ...d, imageUrl: images[d.id] };
+      }
+      return d;
+    });
+    if (changed) {
+      _saveToStorage(_cachedDonations);
+      emit('servo-donations-change');
+      // Sync updated images to Firestore (fire-and-forget)
+      _cachedDonations.filter((d) => d.id.startsWith('MOCK-')).forEach((d) => {
+        setDoc(doc(db, 'donations', d.id), { imageUrl: d.imageUrl }, { merge: true }).catch(() => {});
+      });
+    }
+  }
+}
+_generateMockImages();
 
 // ── Stats cache (user-scoped) ──
 let _statsCache = (() => {
